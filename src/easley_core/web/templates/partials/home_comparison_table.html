@@ -1,7 +1,8 @@
 <section class="preview-shell home-section" aria-labelledby="how-easley-compares">
   <h2 id="how-easley-compares" class="home-heading">How Easley compares</h2>
   <p class="mt-4 text-center text-sm text-gray-700 preview-night:text-gray-300 md:hidden">Swipe or scroll the table to see all options.</p>
-  <div role="region" aria-labelledby="how-easley-compares" tabindex="0" class="mt-5 overflow-x-auto rounded-[20px] border border-line bg-surface shadow-card md:mt-8">
+  {# Keep absolutely positioned screen-reader labels inside the table scroller. #}
+  <div role="region" aria-labelledby="how-easley-compares" tabindex="0" class="relative mt-5 overflow-x-auto rounded-[20px] border border-line bg-surface shadow-card md:mt-8">
     <table aria-label="App building and hosting options" class="w-full min-w-[680px] table-fixed text-sm leading-snug [&_th]:px-3 [&_td]:px-3">
       <colgroup>
         <col class="w-[31%]">
