@@ -56,6 +56,8 @@ from .homepage import (
     homepage_faq_json,
 )
 
+_GITHUB_URL = "https://github.com/easleyapp/easley"
+
 LANDING_PREVIEW_TITLE = "Build apps with AI. Run them on Easley."
 LANDING_PREVIEW_DESCRIPTION = (
     "Start with Customers or bring your own app. Tell your AI what to change "
@@ -159,8 +161,11 @@ class Renderer:
         )
         self._environment.filters["urlquery"] = _urlquery
         self._environment.globals["asset_version"] = asset_version()
+        self._environment.globals["github_url"] = _GITHUB_URL
         self._environment.globals["source_url"] = source_url
-        self._environment.globals["install_guide_url"] = install_guide_url
+        self._environment.globals["install_guide_url"] = (
+            install_guide_url or f"{_GITHUB_URL}/blob/main/RUNBOOK.md"
+        )
 
     def render(self, template: str, data: object) -> str:
         """Render one page template from a context dataclass."""

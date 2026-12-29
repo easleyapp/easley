@@ -20,6 +20,9 @@
         </tr>
       </thead>
       <tbody class="divide-y divide-line">
+        {% set easley_license -%}
+        <a href="{{ github_url }}" class="underline underline-offset-4">AGPL-3.0-only on GitHub</a>
+        {%- endset %}
         {% for feature, options in [
           ('Starts from a working customer management app', [('yes', 'Ready-made'), ('varies', 'Templates'), ('no', 'Starts empty'), ('no', 'From scratch')]),
           ('Change anything by asking your AI', [('yes', ''), ('varies', 'Within limits'), ('yes', ''), ('yes', '')]),
@@ -29,7 +32,7 @@
           ('No AWS or Google Cloud to manage', [('yes', ''), ('yes', ''), ('yes', ''), ('no', 'You set it up')]),
           ('Data residency', [('yes', 'One hosting region today. Region choice planned for paid plans.'), ('varies', 'Depends on provider and plan'), ('varies', 'Region choice on some platforms'), ('yes', 'You choose where to host')]),
           ('Open source', [
-            ('yes', 'AGPL-3.0-only platform source') if source_url else ('varies', 'Ask the operator for source'),
+            ('yes', easley_license),
             ('varies', 'Some builders are open source'),
             ('varies', 'Some offer open-source editions'),
             ('yes', 'You can open-source your app')

@@ -256,24 +256,7 @@
 </div>
 </section>
 
-<section id="open-source" aria-labelledby="open-source-title" class="preview-shell home-section pt-0">
-<div class="home-panel flex flex-wrap items-center justify-between gap-5">
-<div class="min-w-0">
-<h2 id="open-source-title" class="home-subheading">{% if ja %}ソースコードとセルフホスティング{% else %}Source code and self-hosting{% endif %}</h2>
-{% if source_url %}
-<p class="mt-2 marketing-secondary">{% if ja %}EasleyプラットフォームはGNU Affero General Public License (AGPL-3.0)で提供されています。このビルドのソースコードとセルフホスティング手順をご確認ください。ワークスペースのアプリのソースコードも閲覧・エクスポートできます。{% else %}The Easley platform is licensed under the GNU Affero General Public License (AGPL-3.0). Get the source code for this build and its self-hosting instructions. You can also read and export the source code of apps in your workspace.{% endif %}</p>
-{% else %}
-<p class="mt-2 marketing-secondary">{% if ja %}EasleyプラットフォームはGNU Affero General Public License (AGPL-3.0)で提供されています。このインストールのソースコードとセルフホスティング手順については、Easleyの運営者にお問い合わせください。ワークスペースのアプリのソースコードも閲覧・エクスポートできます。{% else %}The Easley platform is licensed under the GNU Affero General Public License (AGPL-3.0). Ask your Easley operator for the source code and self-hosting instructions for this installation. You can also read and export the source code of apps in your workspace.{% endif %}</p>
-{% endif %}
-</div>
-{% if source_url or install_guide_url %}
-<div class="flex flex-wrap gap-2">
-{% if source_url %}<a href="{{ source_url }}" class="preview-button border-line bg-surface text-ink shadow-card">{% if ja %}ソースコード{% else %}Source code{% endif %}</a>{% endif %}
-{% if install_guide_url %}<a href="{{ install_guide_url }}" class="preview-button border-line bg-surface text-ink shadow-card">{% if ja %}Ubuntuへのインストール（英語）{% else %}Ubuntu installation guide{% endif %}</a>{% endif %}
-</div>
-{% endif %}
-</div>
-</section>
+{% include "partials/open_source.html" %}
 
 <section id="faq" aria-labelledby="faq-heading" class="preview-shell home-section pt-0">
 <h2 id="faq-heading" class="home-heading">{% if ja %}よくある質問{% else %}Questions{% endif %}</h2>

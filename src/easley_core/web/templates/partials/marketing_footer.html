@@ -1,14 +1,33 @@
+{% set ja = chrome.lang == 'ja' %}
 <footer class="border-t border-line bg-canvas text-base">
 <div class="preview-shell flex flex-wrap items-center justify-between gap-x-6 gap-y-4 py-6">
 <div class="flex flex-wrap items-center gap-3">
 {% include "partials/brand.html" %}
 <span class="marketing-secondary">© Perch Labs Pte Ltd</span>
 </div>
-<nav aria-label="{% if chrome.lang == 'ja' %}フッター{% else %}Footer{% endif %}" class="flex flex-wrap gap-x-4 gap-y-2 [&_a:hover]:underline [&_a:hover]:underline-offset-4">
-{% if chrome.lang == 'ja' %}
-<a href="/pricing">料金（英語）</a><a href="/it">IT部門の方へ（英語）</a><a href="/chatgpt-sites-and-claude-artifacts">ChatGPT・Claudeとの比較（英語）</a><a href="/ai-agent-workflows">AIで業務フローを作る（英語）</a>{% if source_url %}<a href="{{ source_url }}" target="_blank" rel="noopener">ソースコード</a>{% endif %}<a href="/" lang="en" hreflang="en" rel="alternate">English</a>
+<nav aria-label="{% if ja %}フッター{% else %}Footer{% endif %}" class="flex flex-wrap gap-x-4 gap-y-2 [&_a:hover]:underline [&_a:hover]:underline-offset-4">
+{% if ja %}
+<a href="/pricing">料金（英語）</a>
+<a href="/it">IT部門の方へ（英語）</a>
+<a href="/chatgpt-sites-and-claude-artifacts">ChatGPT・Claudeとの比較（英語）</a>
+<a href="/ai-agent-workflows">AIで業務フローを作る（英語）</a>
 {% else %}
-<a href="/pricing">Pricing</a><a href="/it">For IT teams</a><a href="/chatgpt-sites-and-claude-artifacts">Easley vs ChatGPT and Claude</a><a href="/ai-agent-workflows">Workflows with AI</a>{% if source_url %}<a href="{{ source_url }}" target="_blank" rel="noopener">Source code</a>{% endif %}<a href="/ja" lang="ja">日本語</a>
+<a href="/pricing">Pricing</a>
+<a href="/it">For IT teams</a>
+<a href="/chatgpt-sites-and-claude-artifacts">Easley vs ChatGPT and Claude</a>
+<a href="/ai-agent-workflows">Workflows with AI</a>
+{% endif %}
+<a href="{{ github_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1">
+  {% if ja %}ソースコード{% else %}Source code{% endif %}
+  <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13 5h6v6m0-6-9 9M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>
+  </svg>
+  <span class="sr-only">{% if ja %}（新しいタブで開きます）{% else %}(opens in a new tab){% endif %}</span>
+</a>
+{% if ja %}
+<a href="/" lang="en" hreflang="en" rel="alternate">English</a>
+{% else %}
+<a href="/ja" lang="ja">日本語</a>
 {% endif %}
 </nav>
 </div>

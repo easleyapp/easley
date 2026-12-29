@@ -5,11 +5,7 @@
     <div class="mt-6 flex flex-wrap justify-center gap-3">
       {% include "partials/marketing_start.html" %}
       {% if chrome.marketing_path == '/it' %}
-      {% if source_url %}
-      <a href="{{ source_url }}" target="_blank" rel="noopener" class="preview-button border-line bg-surface text-ink shadow-card">View source code</a>
-      {% else %}
-      <a href="/connect" class="preview-button border-line bg-surface text-ink shadow-card">Read the setup guide</a>
-      {% endif %}
+      <a href="{{ github_url }}" target="_blank" rel="noopener" class="preview-button border-line bg-surface text-ink shadow-card">View on GitHub</a>
       {% else %}
       <a href="/connect" class="preview-button border-line bg-surface text-ink shadow-card">Connect your AI</a>
       {% endif %}
