@@ -1323,9 +1323,8 @@ def _app_address(
 
 
 def _eligible_apps(state, identity: Identity) -> list[DomainAppView]:
-    rows, _ = _list_apps(
-        state.database, _dashboard_actor(identity), "", 100
-    )
+    with state.database.read() as session:
+        rows, _ = _list_apps(session, _dashboard_actor(identity), "", 100)
     out: list[DomainAppView] = []
     for app in rows:
         if app.creator_id != identity.user.id:

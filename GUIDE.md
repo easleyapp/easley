@@ -144,7 +144,9 @@ permissions. API clients need the [appropriate scope](#http-api).
 | Retry | Attempt deployment again without creating a source version. |
 | Delete | Revoke keys, remove provider resources, then remove app files. Interrupted cleanup resumes. |
 
-If Start returns `lifecycle_busy`, follow the existing operation. Stop and
+Refresh the dashboard to check a deploy or retry. The app creator can use
+**Start** after the operation finishes if no release is serving. If a Start
+request returns `lifecycle_busy`, follow the existing operation. Stop and
 Delete can interrupt a build. Reusing a deleted name creates a new app ID,
 address and credentials.
 

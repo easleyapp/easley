@@ -918,6 +918,21 @@ def set_team_editing(
         return _app(row)
 
 
+def start_blocked_by_deployment(session: Session, app: App | models.App) -> bool:
+    """Return whether Start must wait for a queued or running deploy or retry."""
+    if app.desired != DESIRED_RUNNING:
+        return False
+    return session.scalar(
+        select(models.AppOperation.id)
+        .where(
+            models.AppOperation.app_id == app.id,
+            models.AppOperation.kind.in_((OPERATION_DEPLOY, OPERATION_RETRY)),
+            models.AppOperation.state.in_((OPERATION_QUEUED, OPERATION_RUNNING)),
+        )
+        .limit(1)
+    ) is not None
+
+
 def begin_lifecycle(
     db: Database,
     actor: Actor,
@@ -990,25 +1005,11 @@ def begin_lifecycle(
                 "The app changed since this request; reload and try again."
             )
         _check_lifecycle_begin(row, action)
-        if action == OPERATION_START and row.desired == DESIRED_RUNNING:
-            deploying = session.scalar(
-                select(func.count())
-                .select_from(models.AppOperation)
-                .where(
-                    models.AppOperation.app_id == app_id,
-                    models.AppOperation.kind.in_(
-                        (OPERATION_DEPLOY, OPERATION_RETRY)
-                    ),
-                    models.AppOperation.state.in_(
-                        (OPERATION_QUEUED, OPERATION_RUNNING)
-                    ),
-                )
+        if action == OPERATION_START and start_blocked_by_deployment(session, row):
+            raise LifecycleBusy(
+                "Easley is already changing this app. Poll the app until "
+                "its current operation finishes."
             )
-            if deploying:
-                raise LifecycleBusy(
-                    "Easley is already changing this app. Poll the app until "
-                    "its current operation finishes."
-                )
 
         stage = action
         if (

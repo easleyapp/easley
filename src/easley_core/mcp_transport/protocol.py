@@ -326,6 +326,10 @@ def app_view(
     operation: models.AppOperation | None = None,
 ) -> dict[str, Any]:
     """Project one stored app into the public MCP app view."""
+    decision = serving_decision(app)
+    manage = actor.can_manage and actor.user_id == app.creator_id
+    busy = app.busy
+    deleting = app.deleting
     with database.read() as session:
         creator_email = session.scalar(
             select(models.User.email).where(models.User.id == app.creator_id)
@@ -335,11 +339,15 @@ def app_view(
         )
         if operation is None:
             operation = latest_operation(session, app.id)
+        can_start = (
+            manage
+            and app.current_version > 0
+            and not busy
+            and not deleting
+            and not decision.available
+            and not catalog.start_blocked_by_deployment(session, app)
+        )
     app_url = native_url(config, app.origin)
-    decision = serving_decision(app)
-    manage = actor.can_manage and actor.user_id == app.creator_id
-    busy = app.busy
-    deleting = app.deleting
     status = app.state
     availability = decision.outcome
     if app.current_version == 0 and not deleting and app.desired == "running":
@@ -369,13 +377,7 @@ def app_view(
         "can_manage": manage,
         "can_edit": can_edit,
         "can_change_team_editing": manage and not busy and not deleting,
-        "can_start": (
-            manage
-            and app.current_version > 0
-            and not busy
-            and not deleting
-            and not decision.available
-        ),
+        "can_start": can_start,
         "can_stop": (
             manage
             and not busy

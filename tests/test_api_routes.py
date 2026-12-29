@@ -734,6 +734,63 @@ def test_api_create_visibility_lifecycle_and_operation_projection(tmp_path):
         database.close()
 
 
+def test_api_start_waits_for_deployment_to_finish(tmp_path, core_sample):
+    path = tmp_path / "api.db"
+    path.write_bytes((core_sample / "core.db").read_bytes())
+    database = Database(path)
+    try:
+        cfg = config()
+        with database.read() as session:
+            app = session.scalar(select(models.App).where(models.App.name == "acme-portal"))
+            deployment_id = session.scalar(
+                select(models.AppOperation.id)
+                .where(
+                    models.AppOperation.app_id == app.id,
+                    models.AppOperation.kind == "deploy",
+                    models.AppOperation.source_version == app.current_version,
+                )
+                .order_by(models.AppOperation.id.desc())
+                .limit(1)
+            )
+        url = f"/api/v1/apps/{app.id}"
+        headers = bearer(token(database, cfg, app.creator_id, "apps:manage"))
+        start = {
+            "expected_revision": app.control_revision,
+            "request_id": "start-after-deploy",
+            "request_created_at": stamp(BASE),
+        }
+        with TestClient(application(database, cfg), headers=headers) as client:
+            for state, stage in (("queued", "deploy"), ("running", "verify")):
+                with database.write() as session:
+                    row = session.get(models.App, app.id)
+                    row.runtime_outcome = "unknown"
+                    deployment = session.get(models.AppOperation, deployment_id)
+                    deployment.state = state
+                    deployment.stage = stage
+                    deployment.finished_at = None
+                response = client.get(url)
+                assert response.status_code == 200
+                view = response.json()
+                assert view["availability"] == "unavailable"
+                assert view["operation"]["state"] == state
+                assert view["can_start"] is False
+                blocked = client.post(f"{url}/start", json=start)
+                assert blocked.status_code == 409
+                assert blocked.json()["error"]["code"] == "lifecycle_busy"
+
+            with database.write() as session:
+                deployment = session.get(models.AppOperation, deployment_id)
+                deployment.state = "failed"
+                deployment.stage = "failed"
+                deployment.finished_at = stamp(BASE)
+            response = client.get(url)
+            assert response.status_code == 200
+            assert response.json()["can_start"] is True
+            assert client.post(f"{url}/start", json=start).status_code == 202
+    finally:
+        database.close()
+
+
 def test_api_submission_capacity_and_lost_reply_replay(tmp_path):
     from easley_core.apps.submissions import _reserve_for
 

@@ -11,6 +11,7 @@ import logging
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Request
@@ -517,7 +518,14 @@ async def _authenticated_form(
 
 
 def _dashboard_status(
-    status: str, desired: str, availability: str, busy: bool, source_version: int
+    status: str,
+    desired: str,
+    availability: str,
+    busy: bool,
+    source_version: int,
+    *,
+    operation: dict[str, Any] | None,
+    can_start: bool,
 ) -> tuple[str, str]:
     if status == catalog.STATE_DELETING:
         return "Deleting…", ""
@@ -544,6 +552,24 @@ def _dashboard_status(
             "This app is stopped and unavailable. Its source and data are kept; "
             "start it to serve it again.",
         )
+    if (
+        operation is not None
+        and operation["kind"] in (catalog.OPERATION_DEPLOY, catalog.OPERATION_RETRY)
+        and operation.get("source_version") == source_version
+    ):
+        outcome = operation["state"]
+        if outcome in (catalog.OPERATION_QUEUED, catalog.OPERATION_RUNNING):
+            label = (
+                "Verifying release…" if operation.get("stage") == "verify" else "Deploying…"
+            )
+            return label, "Refresh this page to check its progress."
+        if outcome == catalog.OPERATION_FAILED:
+            message = operation.get("detail") or "Easley could not deploy this release."
+            if can_start:
+                message += " Choose Start to try again."
+            elif availability == "running":
+                message += " The app creator can ask their AI assistant to retry the deployment."
+            return "Deployment failed", message
     if availability == "running":
         return "Live", ""
     if source_version == 0:
@@ -577,6 +603,8 @@ def _dashboard_app_view(
         data["availability"],
         bool(data["busy"]),
         app.current_version,
+        operation=data.get("operation"),
+        can_start=bool(data["can_start"]),
     )
     preferred = data.get("preferred_url") or data.get("url", "")
     native = data.get("url", "")
@@ -614,16 +642,31 @@ def _dashboard_apps(
     state, identity: Identity
 ) -> tuple[list[AppView], catalog.WorkspaceSummary | None]:
     actor = _actor(identity)
-    rows = []
-    cursor = ""
     try:
-        for _ in range(50):
-            previous = cursor
-            page, cursor = _list_apps(state.database, actor, cursor, 100)
-            rows.extend(page)
-            if not cursor or cursor == previous:
-                cursor = ""
-                break
+        with state.database.read() as session:
+            rows = []
+            cursor = ""
+            for _ in range(50):
+                previous = cursor
+                page, cursor = _list_apps(session, actor, cursor, 100)
+                rows.extend(page)
+                if not cursor or cursor == previous:
+                    break
+            creator_ids = {row.creator_id for row in rows}
+            emails = {}
+            if creator_ids:
+                emails = {
+                    user.id: user.email
+                    for user in session.scalars(
+                        select(models.User).where(models.User.id.in_(creator_ids))
+                    )
+                }
+            views = [
+                _dashboard_app_view(
+                    state, session, actor, row, emails.get(row.creator_id, "")
+                )
+                for row in rows
+            ]
     except Exception:
         _LOG.error("dashboard: list apps failed", exc_info=True)
         return [], None
@@ -636,22 +679,6 @@ def _dashboard_apps(
     except Exception:
         _LOG.error("dashboard: workspace summary failed", exc_info=True)
         summary = None
-    creator_ids = {row.creator_id for row in rows}
-    with state.database.read() as session:
-        emails = {}
-        if creator_ids:
-            emails = {
-                user.id: user.email
-                for user in session.scalars(
-                    select(models.User).where(models.User.id.in_(creator_ids))
-                )
-            }
-        views = [
-            _dashboard_app_view(
-                state, session, actor, row, emails.get(row.creator_id, "")
-            )
-            for row in rows
-        ]
     views.sort(
         key=lambda view: (
             view.updated_at is None,

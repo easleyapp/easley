@@ -23,6 +23,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -868,7 +869,8 @@ def _app_view(session, config: Config, actor: catalog.Actor, app: Any) -> dict[s
         and app.current_version > 0
         and not busy
         and not deleting
-        and availability != "running",
+        and availability != "running"
+        and not catalog.start_blocked_by_deployment(session, app),
         "can_stop": manage
         and not busy
         and not deleting
@@ -938,22 +940,21 @@ def _authorize_evidence(session, actor: catalog.Actor, app_id: str) -> models.Ap
 
 
 def _list_apps(
-    db: Database, actor: catalog.Actor, after: str, limit: int
+    session: Session, actor: catalog.Actor, after: str, limit: int
 ) -> tuple[list[models.App], str]:
     if (not actor.can_read and not actor.can_manage) or actor.user_id == 0 or actor.workspace_id == 0:
         raise catalog.NotCreator("You do not have access to this workspace.")
-    with db.read() as session:
-        catalog.check_user_workspace(session, actor.user_id, actor.workspace_id)
-        rows = list(session.scalars(
-            select(models.App)
-            .where(
-                models.App.workspace_id == actor.workspace_id,
-                models.App.deleted_at.is_(None),
-                models.App.id > after,
-            )
-            .order_by(models.App.id)
-            .limit(limit + 1)
-        ))
+    catalog.check_user_workspace(session, actor.user_id, actor.workspace_id)
+    rows = list(session.scalars(
+        select(models.App)
+        .where(
+            models.App.workspace_id == actor.workspace_id,
+            models.App.deleted_at.is_(None),
+            models.App.id > after,
+        )
+        .order_by(models.App.id)
+        .limit(limit + 1)
+    ))
     more = len(rows) > limit
     if more:
         rows = rows[:limit]
@@ -1694,14 +1695,13 @@ def _list(request: Request, caller: _Caller, payload, request_id: str):
     if not _cursor_shape(cursor):
         raise _APIError(400, "invalid_cursor", "The cursor is not valid.")
     after = _decode_cursor(cursor)
-    rows, next_cursor = _list_apps(request.app.state.database, caller.actor, after, limit)
-    summary = catalog.workspace_summary(
-        request.app.state.database,
-        caller.actor,
-        default_app_limit=config.workspace_app_limit,
-    )
-    with request.app.state.database.read() as session:
+    database = request.app.state.database
+    with database.read() as session:
+        rows, next_cursor = _list_apps(session, caller.actor, after, limit)
         apps = [_app_view(session, config, caller.actor, row) for row in rows]
+    summary = catalog.workspace_summary(
+        database, caller.actor, default_app_limit=config.workspace_app_limit,
+    )
     out: dict[str, Any] = {
         "apps": apps,
         "workspace": {
