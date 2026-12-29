@@ -1,0 +1,3810 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Easley public API",
+    "version": "1.0.0",
+    "summary": "Create apps, send source, publish it and control lifecycle through one bearer-authenticated JSON API.",
+    "description": "The supported /api/v1 contract. Credentials are API-audience OAuth 2.0 bearer access tokens with the independent apps:read, apps:manage and apps:use scopes. apps:manage includes read; apps:use authorizes app access and bounded requests without source reads or management. Browser sessions, MCP tokens and app-use keys never authorize this API. Cross-origin browser access is limited to explicit PROTOCOL_ALLOWED_ORIGINS and grants no cookie authority. There is no API version other than v1. App creators may opt into workspace source editing; accepted source history is Git-backed, and restore copies an earlier source tree into a new revision without restoring data or lifecycle.",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://control.example.com",
+      "description": "Reference origin of the Easley control host. Apps are served from their own exact root origins on a separate serving domain."
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/v1/auth/exchange": {
+      "post": {
+        "operationId": "exchangeApiHandoff",
+        "summary": "Redeem a single-use MCP handoff code for temporary API access.",
+        "description": "Send the code issued by issue_api_access in the JSON body. The code works once and expires within 60 seconds. The returned API-audience bearer is valid for at most 15 minutes, depends on the MCP credential that issued the code, and has no refresh token.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["handoff_code"],
+                "properties": {
+                  "handoff_code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Temporary API credentials. The response is not cacheable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["access_token", "token_type", "expires_in", "scope"],
+                  "properties": {
+                    "access_token": {
+                      "type": "string"
+                    },
+                    "token_type": {
+                      "const": "Bearer"
+                    },
+                    "expires_in": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 900
+                    },
+                    "scope": {
+                      "type": "string",
+                      "description": "The granted API scopes separated by spaces."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          }
+        }
+      }
+    },
+    "/api/v1/capabilities": {
+      "get": {
+        "operationId": "getCapabilities",
+        "summary": "Describe the implemented API surface and source limits.",
+        "description": "Accepts any one of apps:read, apps:manage or apps:use; the response describes the full contract, not the caller's authority.",
+        "responses": {
+          "200": {
+            "description": "Installed API facts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "Return the authenticated account, its single workspace and the credential's authority.",
+        "description": "Accepts any one of apps:read, apps:manage or apps:use. A use-only credential can read its own identity and capabilities without listing apps or source. The workspace carries its stable id, kind, display name, work-email domain and host. A personal workspace uses kind personal, has its operator-approved display name, and returns an empty domain; the API never invents a domain for it.",
+        "responses": {
+          "200": {
+            "description": "Current identity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/apps": {
+      "get": {
+        "operationId": "listApps",
+        "summary": "List the workspace's apps in a stable keyset order.",
+        "description": "Requires apps:read or apps:manage. A use-only token is refused.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque next_cursor from the previous page.",
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One app page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createApp",
+        "summary": "Create an empty private app that owns its name immediately.",
+        "description": "Creation starts no source revision, starter files, container or provider work. A repeated request_id with the same input returns the same app; the same request_id with different input conflicts.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created app.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/App"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}": {
+      "get": {
+        "operationId": "getApp",
+        "summary": "Read the app's current serving state and latest operation.",
+        "description": "Requires apps:read or apps:manage. A use-only credential can request the app but cannot read its app, source or operation records. After observing the requested deployment operation, read this endpoint again. The requested version is serving when availability is running and active_version equals that version.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/App"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/access": {
+      "post": {
+        "operationId": "issueAppAccess",
+        "summary": "Issue one short-lived app-scoped access key.",
+        "description": "Requires apps:use, independent of apps:read and apps:manage. The empty JSON object cannot select another app, origin or lifetime. The returned key is bound to the authenticated user, workspace and this immutable app, and expires after 15 minutes.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyObject"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A new app-scoped key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppAccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/requests": {
+      "post": {
+        "operationId": "requestApp",
+        "summary": "Send one bounded request to an app through Easley.",
+        "description": "Requires apps:use, independent of apps:read and apps:manage. The path is app-relative and resolves only inside this immutable app. Requests are sent once with credentials, cookies, Host and forwarding headers stripped; redirects are returned without being followed; writes are never automatically retried. Limits are a 10-second timeout, a 1 MiB decoded request body inside an 8 MiB JSON envelope, and a 256 KiB response body with truncation and timeout evidence.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The bounded app response and release evidence, including a non-2xx app status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/visibility": {
+      "put": {
+        "operationId": "setAppVisibility",
+        "summary": "Make an app public or private as its creator.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibilityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/App"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/{action}": {
+      "post": {
+        "operationId": "startStopOrDeleteApp",
+        "summary": "Start, stop or delete an app, or retry its current accepted source.",
+        "description": "action is one of start, stop, delete or retry. The durable request_id and request_created_at make a lost response safe to retry. The operation is queued; poll its lookup URL. Start returns 409 lifecycle_busy while a deploy or retry is queued or running for a running app. Poll the existing operation until it finishes.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "start",
+                "stop",
+                "delete",
+                "retry"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The accepted operation.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/operations": {
+      "get": {
+        "operationId": "listOperations",
+        "summary": "List the app's durable operations newest first.",
+        "description": "Requires apps:read or apps:manage. A use-only token is refused. Each row uses the same safe projection as GET /api/v1/apps/{app_id}/operations/{operation_id}; raw logs, provider identities, host paths and secrets are never included. Check capabilities.features.operation_history before using this optional route on older servers.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          },
+          {
+            "name": "before_operation_id",
+            "in": "query",
+            "description": "Exclusive operation ID cursor from next_before_operation_id; returns older operations.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One operation page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/operations/{operation_id}": {
+      "get": {
+        "operationId": "getOperation",
+        "summary": "Poll one durable operation.",
+        "description": "Requires apps:read or apps:manage. A use-only token is refused. Poll the operation ID from the original response until it completes, fails, is skipped or is cancelled. Then read the current app to verify the serving version.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          },
+          {
+            "name": "operation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/source": {
+      "get": {
+        "operationId": "getCurrentSource",
+        "summary": "Read the current published source inventory.",
+        "description": "Requires apps:read or apps:manage. apps:use alone grants no source read.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "Optional expected source version; a mismatch fails instead of silently returning other bytes.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One inventory page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceInventory"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/source/file": {
+      "get": {
+        "operationId": "getCurrentSourceFile",
+        "summary": "Read one bounded range of a current source file.",
+        "description": "Requires apps:read or apps:manage. apps:use alone grants no source read.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "max_bytes",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "encoding",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "utf8",
+                "base64"
+              ]
+            }
+          },
+          {
+            "name": "stored_sha256",
+            "in": "query",
+            "description": "Required for a continuation read; it must equal the hash of the whole file.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One exact source range.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceChunk"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/submissions": {
+      "post": {
+        "operationId": "beginSubmission",
+        "summary": "Begin a full or incremental source submission against an existing app.",
+        "description": "The app and its exact base source version are required. A submission never creates or renames an app.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeginSubmissionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The accepted submission.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/{submission_id}": {
+      "get": {
+        "operationId": "inspectSubmission",
+        "summary": "Inspect a submission, its acknowledged uploads and any receipt.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubmissionID"
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "description": "Optional section selector: files, uploads, declarations, diagnostics or receipt.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "receipt_method",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receipt_request_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receipt_cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The submission state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inspection"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "writeSubmission",
+        "summary": "Apply one bounded batch of file, upload, patch or delete changes.",
+        "description": "New declarations, uploads and edits cannot use known local credential paths such as .ssh/, .aws/, .netrc, .env files containing local settings, or private key filenames. New file contents are also checked for armored private keys. You may include credential-free templates such as .env.example and public certificates. Previously accepted revisions remain readable and restorable; use delete_file to remove a disallowed path from a staged edit.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubmissionID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The acknowledged batch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/{submission_id}/file": {
+      "get": {
+        "operationId": "getStagedSubmissionFile",
+        "summary": "Read one bounded range of a staged submission file before publication.",
+        "description": "Requires apps:manage, the submission's own author and current source-editing authority. A workspace source reader or another member cannot browse private staged uploads. The response preserves staged size, encoding, whole-file hash and pending-upload semantics; when pending is true, file contains the last complete staged copy while a replacement upload is in progress. A stale revision returns 409 submission_revision_conflict, an unfinished file with no complete copy returns 409 file_incomplete, and a missing path returns 404 file_not_found. Check capabilities.features.staged_file_reads before using this optional route on older servers.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubmissionID"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "description": "Submission revision from staging inspection or the latest mutation acknowledgement, independent of the app's accepted source version.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "max_bytes",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "encoding",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "utf8",
+                "base64"
+              ]
+            }
+          },
+          {
+            "name": "stored_sha256",
+            "in": "query",
+            "description": "Required for a continuation read; it must equal the hash of the whole staged file.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One exact staged file range.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StagedFileRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/{submission_id}/validate": {
+      "post": {
+        "operationId": "validateSubmission",
+        "summary": "Validate the staged revision without publishing it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubmissionID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The validation summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Validation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/{submission_id}/publish": {
+      "post": {
+        "operationId": "publishSubmission",
+        "summary": "Publish the staged revision as the next source version.",
+        "description": "Publishing queues at most one deployment intent and returns 202 with a Location for that operation; a stopped app records no executable deployment and returns 200 with no Location. The operation reference is the publication's own durable receipt value, so a replay returns the original operation even after later lifecycle actions or retries. A repeated request_id returns the original receipt, including the original version.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubmissionID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted source that needs no build.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Publish"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted source with a queued deployment operation.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Publish"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/{submission_id}/cancel": {
+      "post": {
+        "operationId": "cancelSubmission",
+        "summary": "Cancel an unfinished submission. It never deletes the app or a published revision.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubmissionID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cancellation outcome.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cancel"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/{submission_id}/files": {
+      "post": {
+        "operationId": "openFileUpload",
+        "summary": "Open one byte-streamed file upload inside a submission.",
+        "description": "A new upload cannot target a known local credential path. The same path policy applies to batch changes and inline MCP deployment.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubmissionID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The opened upload.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenUpload"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          }
+        }
+      }
+    },
+    "/api/v1/submissions/{submission_id}/uploads/{upload_id}": {
+      "put": {
+        "operationId": "appendUploadChunk",
+        "summary": "Append one bounded chunk to an open upload at the acknowledged offset.",
+        "description": "Exactly one HTTP request is exactly one core chunk: the request body is the chunk, base64-encoded into the same write_chunk change MCP and batch writes use, and acknowledged as one durable receipt. The request identity covers the upload, the acknowledged offset, the completion flag, expected_revision and the full content digest (SHA-256), so an identical retry replays the original acknowledgement \u2014 including after an operator lowers a limit \u2014 while a corrected attempt is a new request the server never re-windows. Different bytes at an already accepted offset conflict. A fresh chunk should be at most limits.max_upload_chunk_bytes. Send complete=true on the request that carries the final bytes, including an exact multiple of the chunk size, or send an empty body with complete=true to finish a file. Resume from next_offset after an interruption.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubmissionID"
+          },
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "description": "The acknowledged offset this body starts at.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "expected_revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "complete",
+            "in": "query",
+            "description": "Complete the file after this body.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The acknowledged offset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadChunk"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/team-editing": {
+      "put": {
+        "operationId": "setAppTeamEditing",
+        "summary": "Enable or disable team source editing as the app creator.",
+        "description": "Requires apps:manage plus creator authority and the current control_revision. Team editing defaults off. Enabling it lets current workspace members publish source and restore earlier versions with their own identity; existing source reads and history keep their workspace source-read authority. Source access can expose app data and runtime credentials. The setting never grants lifecycle, visibility or app-use authority.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamEditingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/App"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/history": {
+      "get": {
+        "operationId": "getAppHistory",
+        "summary": "Read Git-backed accepted source history.",
+        "description": "Requires apps:read or apps:manage plus existing source-read authority; history is not broadened by team editing. Results are newest-first and identify the current accepted revision and the verified active release. They contain no source contents or provider diagnostics. Use before_version with next_before_version to page; limit is 1 to 100.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          },
+          {
+            "name": "before_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Return revisions older than this accepted source version. Omit for the newest page."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "description": "Page size. Omit for the bounded default."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of source history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{app_id}/restore": {
+      "post": {
+        "operationId": "restoreAppSource",
+        "summary": "Restore an earlier source version as a new revision.",
+        "description": "Requires apps:manage plus the creator or enabled team editing. The complete selected source tree is copied through normal publication and becomes a new monotonic source version; history is not rewound. Restore does not change access or lifecycle, start a stopped app, restore data or reverse external effects. A stale base_version returns 409. The response follows publication status rules: 202 with a Location when a deployment is queued, or 200 without Location for source-only acceptance. A repeated request_id with identical arguments replays the original result.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Restored source accepted with no build queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restore"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Restored source accepted with a queued deployment.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restore"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "API-audience OAuth 2.0 access token. Obtain it with the authorization-code plus PKCE flow against the Easley issuer, requesting resource <origin>/api. Scopes are independent: apps:read reads source; apps:manage includes read and manages lifecycle; apps:use issues app keys and sends bounded app requests without source reads or management. Capabilities and me accept any one of the three."
+      }
+    },
+    "parameters": {
+      "AppID": {
+        "name": "app_id",
+        "in": "path",
+        "required": true,
+        "description": "Opaque app identity, app_<32 lowercase hex>. Names and workspace selectors are not app identity.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "SubmissionID": {
+        "name": "submission_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "The request was not valid for the current state.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "No valid API-audience access token was presented.",
+        "headers": {
+          "WWW-Authenticate": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The token lacks the scope the endpoint needs, or the caller may not change this app.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "The app, submission, operation or file was not found for this caller.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "A revision, request identity, offset, name or state precondition failed, or the workspace app quota is reached. A patch target that is absent or matches more than once returns patch_missing or patch_ambiguous with retryable=false; correct the replacement context before sending a new request.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "Gone": {
+        "description": "The request identity or submission expired.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "The request or source exceeds a configured limit.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "A JSON endpoint received another content type.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "Easley is temporarily unable to accept this work.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ErrorEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message",
+              "retryable",
+              "request_id"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Stable machine code, for example unauthorized, insufficient_scope, invalid_request, invalid_cursor, not_found, app_not_found, not_creator, version_conflict, request_id_reused, upload_offset_conflict, limit_exceeded, workspace_app_limit_reached."
+              },
+              "message": {
+                "type": "string",
+                "description": "Safe text with no internal paths, credentials or provider details."
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "request_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Capabilities": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "api_version",
+          "audience",
+          "scopes",
+          "source",
+          "oauth",
+          "limits"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "audience": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "apps:read",
+                "apps:manage",
+                "apps:use"
+              ]
+            }
+          },
+          "features": {
+            "$ref": "#/components/schemas/CapabilitiesFeatures"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceContract"
+          },
+          "oauth": {
+            "$ref": "#/components/schemas/OAuthDiscovery"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/CapabilityLimits"
+          }
+        }
+      },
+      "CapabilitiesFeatures": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation_history",
+          "staged_file_reads"
+        ],
+        "description": "Optional server feature flags; absent on older servers. They describe additional routes available on this installation.",
+        "properties": {
+          "operation_history": {
+            "type": "boolean",
+            "description": "Supports GET /api/v1/apps/{app_id}/operations."
+          },
+          "staged_file_reads": {
+            "type": "boolean",
+            "description": "Supports GET /api/v1/submissions/{submission_id}/file."
+          }
+        }
+      },
+      "OAuthDiscovery": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "issuer",
+          "resource_metadata",
+          "authorization_server_metadata",
+          "registration_endpoint",
+          "response_type",
+          "pkce"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "description": "Configured issuer origin for this installation."
+          },
+          "resource_metadata": {
+            "type": "string",
+            "description": "Full URL of the API protected-resource metadata document."
+          },
+          "authorization_server_metadata": {
+            "type": "string",
+            "description": "Full URL of the authorization-server metadata document, which advertises the authorization, token and registration endpoints."
+          },
+          "registration_endpoint": {
+            "type": "string",
+            "description": "Dynamic registration endpoint for ordinary public clients; no client identity is reserved."
+          },
+          "response_type": {
+            "type": "string",
+            "enum": [
+              "code"
+            ]
+          },
+          "pkce": {
+            "type": "string",
+            "enum": [
+              "S256"
+            ]
+          }
+        }
+      },
+      "EmptyObject": {
+        "type": "object",
+        "additionalProperties": false,
+        "maxProperties": 0,
+        "description": "An empty JSON object. Unknown fields are rejected."
+      },
+      "AppAccess": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "app_id",
+          "url",
+          "header_name",
+          "key",
+          "expires_at"
+        ],
+        "properties": {
+          "app_id": {
+            "type": "string",
+            "description": "Opaque immutable app identity."
+          },
+          "url": {
+            "type": "string",
+            "description": "Exact native app root origin on a serving domain. Send the key only to this origin and its app-relative paths; Easley never redirects credentials to a custom address."
+          },
+          "header_name": {
+            "type": "string",
+            "description": "Request header carrying the key, X-Easley-App-Key."
+          },
+          "key": {
+            "type": "string",
+            "description": "Opaque key valid for this app, user and workspace until expires_at; reissuing creates an independent key."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of the fixed 15-minute lifetime."
+          }
+        }
+      },
+      "AppRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "HEAD",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+              "OPTIONS"
+            ],
+            "default": "GET",
+            "description": "HTTP method; empty defaults to GET. Writes are sent once and never automatically retried."
+          },
+          "path": {
+            "type": "string",
+            "default": "/",
+            "description": "App-relative path beginning with /, optionally with a query string. Absolute URLs, fragments, backslashes, percent-encoding and traversal segments are rejected."
+          },
+          "headers": {
+            "type": "object",
+            "maxProperties": 32,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "description": "Optional request headers. Only safe headers such as accept and content-type are forwarded; credentials, cookies, Host and forwarding headers are dropped. At most 32 headers and 8192 total value bytes."
+          },
+          "body": {
+            "type": "string",
+            "description": "Optional request body, interpreted per encoding. At most 1048576 bytes after decoding."
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf8",
+              "utf-8",
+              "text",
+              "base64"
+            ],
+            "default": "utf8",
+            "description": "Body encoding; utf8 by default or base64 for binary. Invalid UTF-8 and invalid base64 are rejected."
+          }
+        }
+      },
+      "AppResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "encoding",
+          "duration_ms",
+          "checked_at",
+          "evidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 599,
+            "description": "The app's own HTTP status, including redirects and errors. A redirect is returned, not followed."
+          },
+          "headers": {
+            "type": "object",
+            "maxProperties": 48,
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Allowlisted app response headers with hosting headers, cookies and credentials removed."
+          },
+          "body": {
+            "type": "string",
+            "description": "Bounded response body encoded as utf8 or base64. At most 262144 bytes before encoding; truncated reports any cut."
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf8",
+              "base64"
+            ]
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "The app body exceeded the 262144-byte response bound and was cut."
+          },
+          "timed_out": {
+            "type": "boolean",
+            "description": "The 10-second request deadline expired before the response completed."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/AppRequestEvidence"
+          }
+        }
+      },
+      "AppRequestEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "app",
+          "source_version"
+        ],
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "Opaque immutable app identity."
+          },
+          "source_version": {
+            "type": "integer",
+            "description": "Accepted source version recorded for this app when the request ran."
+          },
+          "active_version_before": {
+            "type": "integer"
+          },
+          "active_version_after": {
+            "type": "integer"
+          },
+          "status_before": {
+            "type": "string"
+          },
+          "status_after": {
+            "type": "string"
+          },
+          "runtime_outcome_before": {
+            "type": "string"
+          },
+          "runtime_outcome_after": {
+            "type": "string"
+          },
+          "read_failed": {
+            "type": "boolean",
+            "description": "The post-request app read failed; the before values stand."
+          },
+          "note": {
+            "type": "string",
+            "description": "States that the active release is recorded, not that the endpoint is pinned to it."
+          }
+        }
+      },
+      "SourceContract": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dockerfile",
+          "dockerignore",
+          "required"
+        ],
+        "properties": {
+          "dockerfile": {
+            "type": "string",
+            "description": "Required editable build file at the project root."
+          },
+          "dockerignore": {
+            "type": "string",
+            "description": "Optional project-owned build-context ignore file."
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CapabilityLimits": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "transfer_bytes",
+          "read_bytes",
+          "metadata_items",
+          "max_mutations",
+          "max_active_operations",
+          "max_upload_chunk_bytes",
+          "staging_bytes",
+          "staging_inodes",
+          "max_files",
+          "max_file_bytes",
+          "max_total_bytes"
+        ],
+        "properties": {
+          "transfer_bytes": {
+            "type": "integer"
+          },
+          "read_bytes": {
+            "type": "integer"
+          },
+          "metadata_items": {
+            "type": "integer"
+          },
+          "max_mutations": {
+            "type": "integer"
+          },
+          "max_active_operations": {
+            "type": "integer"
+          },
+          "max_upload_chunk_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Largest fresh chunk this installation accepts: bounded by the decoded transfer budget, the base64-encoded per-call input budget and the per-file hosting cap. Zero means no fresh chunk fits. An already acknowledged chunk is replayed regardless of a later limit reduction."
+          },
+          "staging_bytes": {
+            "type": "integer"
+          },
+          "staging_inodes": {
+            "type": "integer"
+          },
+          "max_files": {
+            "type": "integer"
+          },
+          "max_file_bytes": {
+            "type": "integer"
+          },
+          "max_total_bytes": {
+            "type": "integer"
+          }
+        }
+      },
+      "Me": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "user",
+          "workspace",
+          "auth"
+        ],
+        "properties": {
+          "user": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "email"
+            ],
+            "properties": {
+              "email": {
+                "type": "string"
+              }
+            }
+          },
+          "workspace": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "name",
+              "domain",
+              "host"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "domain",
+                  "personal",
+                  "managed"
+                ],
+                "description": "Workspace kind, separate from its admission policy. Existing company workspaces use domain, personal workspaces have an owner, and directly managed workspaces use managed."
+              },
+              "name": {
+                "type": "string",
+                "description": "Display name of the workspace."
+              },
+              "domain": {
+                "type": "string",
+                "description": "Currently admitted exact work-email domain, or an empty string when domain auto-join is disabled."
+              },
+              "host": {
+                "type": "string"
+              }
+            }
+          },
+          "auth": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "audience",
+              "scope",
+              "expires_at"
+            ],
+            "properties": {
+              "audience": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "App": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "app_id",
+          "name",
+          "url",
+          "preferred_url",
+          "domains",
+          "status",
+          "desired",
+          "availability",
+          "public",
+          "source_version",
+          "active_version",
+          "control_revision",
+          "created_at",
+          "updated_at",
+          "busy",
+          "can_manage",
+          "can_start",
+          "can_stop",
+          "can_delete",
+          "can_change_visibility",
+          "team_editing",
+          "can_edit",
+          "can_change_team_editing"
+        ],
+        "properties": {
+          "app_id": {
+            "type": "string",
+            "description": "Opaque app identity, app_<32 lowercase hex>."
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Exact app root origin on a serving domain with a different registrable domain from the control host, for example https://customer-portal-9f86d081.apps.example.net/. Apps use relative URLs. This native Easley address stays usable beside a custom domain."
+          },
+          "preferred_url": {
+            "type": "string",
+            "description": "A connected primary custom address such as https://example.com/, otherwise the same value as url. Credential responses keep returning url."
+          },
+          "domains": {
+            "type": "array",
+            "description": "Safe read-only custom addresses attached to this app. Always an array. Contains no provider identity, ownership proof or raw error text.",
+            "items": {
+              "$ref": "#/components/schemas/AppDomain"
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "The app's lifecycle state."
+          },
+          "desired": {
+            "type": "string",
+            "description": "The app's recorded lifecycle intent."
+          },
+          "availability": {
+            "type": "string",
+            "description": "The gateway's serving decision. Running requires a verified active release."
+          },
+          "public": {
+            "type": "boolean"
+          },
+          "source_version": {
+            "type": "integer",
+            "description": "The latest accepted source version. Acceptance alone does not make it live."
+          },
+          "source_digest": {
+            "type": "string"
+          },
+          "active_version": {
+            "type": "integer",
+            "description": "The recorded active release version. Check availability before treating this as the serving version."
+          },
+          "control_revision": {
+            "type": "integer"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "busy": {
+            "type": "boolean"
+          },
+          "can_manage": {
+            "type": "boolean"
+          },
+          "can_start": {
+            "type": "boolean"
+          },
+          "can_stop": {
+            "type": "boolean"
+          },
+          "can_delete": {
+            "type": "boolean"
+          },
+          "can_change_visibility": {
+            "type": "boolean"
+          },
+          "team_editing": {
+            "type": "boolean",
+            "description": "True when the creator has enabled source editing for current workspace members. Defaults to false, including for installed apps."
+          },
+          "can_edit": {
+            "type": "boolean",
+            "description": "True when this caller may publish source or restore an earlier version. Separate from creator-only can_manage."
+          },
+          "can_change_team_editing": {
+            "type": "boolean",
+            "description": "True only for the app creator, who may change team_editing with the current control_revision."
+          }
+        }
+      },
+      "AppDomain": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hostname",
+          "url",
+          "status",
+          "redirect"
+        ],
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "description": "Normalized custom hostname, for example example.com."
+          },
+          "url": {
+            "type": "string",
+            "description": "HTTPS address for this hostname."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "pending"
+            ],
+            "description": "Whether this hostname currently serves the app."
+          },
+          "redirect": {
+            "type": "boolean",
+            "description": "True for the optional www hostname that redirects to the primary custom address."
+          }
+        }
+      },
+      "AppsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "apps",
+          "workspace"
+        ],
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/App"
+            }
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceSummary"
+          }
+        }
+      },
+      "WorkspaceSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan",
+          "app_quota"
+        ],
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "free"
+            ],
+            "description": "Every workspace uses the Free plan."
+          },
+          "app_quota": {
+            "$ref": "#/components/schemas/AppQuota"
+          }
+        }
+      },
+      "AppQuota": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "limit",
+          "used",
+          "remaining"
+        ],
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Effective app allowance shared by the whole workspace. An Easley administrator can override it for this workspace. Otherwise it uses the installation default, normally 3."
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Apps in the workspace that have not reached terminal deletion. This can exceed the limit for an existing over-limit workspace."
+          },
+          "remaining": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "max(0, limit - used). Informational only; the creation transaction remains authoritative."
+          }
+        }
+      },
+      "Operation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "app_id",
+          "kind",
+          "state",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "app_id": {
+            "type": "string",
+            "description": "Opaque app identity, app_<32 lowercase hex>."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "create",
+              "deploy",
+              "retry",
+              "start",
+              "stop",
+              "delete"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "skipped",
+              "cancelled"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "description": "Current operation phase. capacity waits for a build slot; package verifies and packages source; build creates the app image; deploy releases that image."
+          },
+          "poll_after_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Recommended delay before reading this queued or running operation again, in milliseconds. Omitted for terminal operations. Polling does not start, retry or cancel deployment."
+          },
+          "stage_started_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the current actively running public phase, when available. Omitted for finished phases and terminal operations."
+          },
+          "stages": {
+            "type": "array",
+            "maxItems": 32,
+            "description": "Public phase timings, capped at 32 entries. Consecutive same-name steps coalesce with summed durations, first start and final finish. Longer histories retain key deployment phases and recent entries. Non-consecutive repeats remain separate. Lifecycle stages may span detailed steps, so durations are not additive across nesting; use operation timestamps for total elapsed time. Timings are not a percentage or completion estimate.",
+            "items": {
+              "$ref": "#/components/schemas/OperationStage"
+            }
+          },
+          "source_version": {
+            "type": "integer"
+          },
+          "control_revision": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string",
+            "description": "Safe progress or failure explanation. Source diagnostics refer to the operation's recorded source revision; raw logs and provider details are not exposed."
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "Last durable change to this operation."
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string"
+          }
+        }
+      },
+      "OperationsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "app_id",
+          "operations"
+        ],
+        "properties": {
+          "app_id": {
+            "type": "string",
+            "description": "Opaque app identity, app_<32 lowercase hex>."
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            },
+            "description": "Newest-first durable operations. Each row uses the same safe projection as an individual operation read."
+          },
+          "next_before_operation_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Pass as before_operation_id to read the next older page. Omitted when there are no older operations."
+          }
+        }
+      },
+      "OperationStage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "started_at",
+          "duration_ms",
+          "outcome"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Public phase name.",
+            "enum": [
+              "capacity",
+              "validate",
+              "configure",
+              "package",
+              "build",
+              "deploy",
+              "start",
+              "verify",
+              "activate",
+              "starting",
+              "stopping",
+              "destroying"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400000,
+            "description": "Observed phase duration in milliseconds, summed for consecutive same-name steps and capped at 24 hours."
+          },
+          "outcome": {
+            "type": "string",
+            "description": "Safe recorded phase outcome.",
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "unknown"
+            ]
+          }
+        }
+      },
+      "CreateAppRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "request_id",
+          "request_created_at"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "request_created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VisibilityRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "public",
+          "expected_revision"
+        ],
+        "properties": {
+          "public": {
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "type": "integer"
+          }
+        }
+      },
+      "OperationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_revision",
+          "request_id",
+          "request_created_at"
+        ],
+        "properties": {
+          "expected_revision": {
+            "type": "integer"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "request_created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BeginSubmissionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "base_version",
+          "request_id",
+          "request_created_at"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "full",
+              "incremental"
+            ]
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "request_created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Submission": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submission_id",
+          "app_id",
+          "mode",
+          "base_version",
+          "submission_revision",
+          "state",
+          "expires_at",
+          "server_time",
+          "replayed",
+          "limits"
+        ],
+        "properties": {
+          "submission_id": {
+            "type": "string"
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "base_version": {
+            "type": "integer"
+          },
+          "submission_revision": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "server_time": {
+            "type": "string"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SubmissionLimits"
+          }
+        }
+      },
+      "SubmissionLimits": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "transfer_bytes",
+          "read_bytes",
+          "metadata_items",
+          "tool_input_bytes",
+          "tool_result_bytes",
+          "staging_bytes",
+          "staging_inodes",
+          "max_mutations",
+          "max_active_operations"
+        ],
+        "properties": {
+          "transfer_bytes": {
+            "type": "integer"
+          },
+          "read_bytes": {
+            "type": "integer"
+          },
+          "metadata_items": {
+            "type": "integer"
+          },
+          "tool_input_bytes": {
+            "type": "integer"
+          },
+          "tool_result_bytes": {
+            "type": "integer"
+          },
+          "staging_bytes": {
+            "type": "integer"
+          },
+          "staging_inodes": {
+            "type": "integer"
+          },
+          "max_mutations": {
+            "type": "integer"
+          },
+          "max_active_operations": {
+            "type": "integer"
+          }
+        }
+      },
+      "FileEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "size",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        }
+      },
+      "UploadEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "upload_id",
+          "path",
+          "offset"
+        ],
+        "properties": {
+          "upload_id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "expected_size": {
+            "type": "integer"
+          }
+        }
+      },
+      "DeclarationEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "TransferCompleteness": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "basis",
+          "declared_files",
+          "received_files",
+          "pending_uploads"
+        ],
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "declared_files": {
+            "type": "integer"
+          },
+          "received_files": {
+            "type": "integer"
+          },
+          "pending_uploads": {
+            "type": "integer"
+          }
+        }
+      },
+      "OriginalFileIntegrity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "compared_files",
+          "comparison_basis"
+        ],
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "compared_files": {
+            "type": "integer"
+          },
+          "comparison_basis": {
+            "type": "string"
+          }
+        }
+      },
+      "AppPreservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "Diagnostics": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "transfer_completeness",
+          "original_file_integrity",
+          "app_preservation",
+          "pending_uploads",
+          "declarations",
+          "occupied_bytes",
+          "reserved_bytes",
+          "payload_cleanup",
+          "validation_total",
+          "validation_complete"
+        ],
+        "properties": {
+          "transfer_completeness": {
+            "$ref": "#/components/schemas/TransferCompleteness"
+          },
+          "original_file_integrity": {
+            "$ref": "#/components/schemas/OriginalFileIntegrity"
+          },
+          "app_preservation": {
+            "$ref": "#/components/schemas/AppPreservation"
+          },
+          "pending_uploads": {
+            "type": "integer"
+          },
+          "declarations": {
+            "type": "integer"
+          },
+          "occupied_bytes": {
+            "type": "integer"
+          },
+          "reserved_bytes": {
+            "type": "integer"
+          },
+          "payload_cleanup": {
+            "type": "string"
+          },
+          "validation_success": {
+            "type": "boolean"
+          },
+          "validation_total": {
+            "type": "integer"
+          },
+          "validation_complete": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChangeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "upload_id": {
+            "type": "string"
+          },
+          "next_offset": {
+            "type": "integer"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "checked_original": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Receipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "method",
+          "success",
+          "submission_revision",
+          "created_at",
+          "items_total",
+          "complete",
+          "transfer_completeness",
+          "original_file_integrity",
+          "app_preservation"
+        ],
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "error_code": {
+            "type": "string"
+          },
+          "submission_revision": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeResult"
+            }
+          },
+          "items_total": {
+            "type": "integer"
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "editable_digest": {
+            "type": "string"
+          },
+          "deployment_requested": {
+            "type": "boolean"
+          },
+          "deployment_operation_id": {
+            "type": "integer",
+            "description": "Operation accepted publication queued, recorded in the immutable receipt. Absent when that publication requested no execution; a replay or receipt lookup returns the original value."
+          },
+          "transfer_completeness": {
+            "$ref": "#/components/schemas/TransferCompleteness"
+          },
+          "original_file_integrity": {
+            "$ref": "#/components/schemas/OriginalFileIntegrity"
+          },
+          "app_preservation": {
+            "$ref": "#/components/schemas/AppPreservation"
+          }
+        }
+      },
+      "Inspection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submission_id",
+          "app_id",
+          "mode",
+          "state",
+          "submission_revision",
+          "base_version",
+          "expires_at",
+          "server_time",
+          "complete",
+          "items_total",
+          "limits"
+        ],
+        "properties": {
+          "submission_id": {
+            "type": "string"
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "submission_revision": {
+            "type": "integer"
+          },
+          "base_version": {
+            "type": "integer"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "server_time": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileEntry"
+            }
+          },
+          "uploads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadEntry"
+            }
+          },
+          "declarations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeclarationEntry"
+            }
+          },
+          "diagnostics": {
+            "$ref": "#/components/schemas/Diagnostics"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/Validation"
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/Receipt"
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "limit_hit": {
+            "type": "boolean"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "items_total": {
+            "type": "integer"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SubmissionLimits"
+          },
+          "metadata_unavailable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WriteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_revision",
+          "request_id",
+          "changes"
+        ],
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            }
+          }
+        }
+      },
+      "Change": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "declare_file",
+              "put_file",
+              "open_file",
+              "write_chunk",
+              "cancel_file",
+              "delete_file",
+              "patch_file"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf8",
+              "base64"
+            ]
+          },
+          "expected_size": {
+            "type": "integer"
+          },
+          "expected_sha256": {
+            "type": "string"
+          },
+          "upload_id": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "replacements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "old",
+                "new"
+              ],
+              "properties": {
+                "old": {
+                  "type": "string"
+                },
+                "new": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "WriteResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submission_id",
+          "submission_revision",
+          "state",
+          "results",
+          "items_total",
+          "results_complete",
+          "replayed"
+        ],
+        "properties": {
+          "submission_id": {
+            "type": "string"
+          },
+          "submission_revision": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeResult"
+            }
+          },
+          "items_total": {
+            "type": "integer"
+          },
+          "results_complete": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "receipt_selector": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "method",
+              "request_id"
+            ],
+            "properties": {
+              "method": {
+                "type": "string"
+              },
+              "request_id": {
+                "type": "string"
+              }
+            }
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RevisionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_revision"
+        ],
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Validation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submission_id",
+          "submission_revision",
+          "success",
+          "issues",
+          "items_total",
+          "complete",
+          "transfer_completeness",
+          "original_file_integrity",
+          "app_preservation"
+        ],
+        "properties": {
+          "submission_id": {
+            "type": "string"
+          },
+          "submission_revision": {
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "message"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "items_total": {
+            "type": "integer"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "transfer_completeness": {
+            "$ref": "#/components/schemas/TransferCompleteness"
+          },
+          "original_file_integrity": {
+            "$ref": "#/components/schemas/OriginalFileIntegrity"
+          },
+          "app_preservation": {
+            "$ref": "#/components/schemas/AppPreservation"
+          }
+        }
+      },
+      "PublishRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_revision",
+          "request_id"
+        ],
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "Publish": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submission_id",
+          "app_id",
+          "version",
+          "replayed",
+          "source_outcome",
+          "deployment_requested",
+          "app"
+        ],
+        "properties": {
+          "submission_id": {
+            "type": "string"
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "source_outcome": {
+            "type": "string"
+          },
+          "deployment_requested": {
+            "type": "boolean"
+          },
+          "deployment_operation_id": {
+            "type": "integer",
+            "description": "Immutable operation queued by this accepted publication, taken from its durable receipt. Absent for source-only acceptance with no execution requested. Use it, not the app's latest operation, as the deployment reference; a replay returns the original value."
+          },
+          "app": {
+            "$ref": "#/components/schemas/App"
+          }
+        }
+      },
+      "Cancel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submission_id",
+          "state",
+          "submission_revision",
+          "replayed"
+        ],
+        "properties": {
+          "submission_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "submission_revision": {
+            "type": "integer"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OpenUploadRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "expected_revision",
+          "request_id"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "expected_size": {
+            "type": "integer"
+          },
+          "expected_sha256": {
+            "type": "string"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "OpenUpload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submission_id",
+          "submission_revision",
+          "upload_id",
+          "path",
+          "replayed"
+        ],
+        "properties": {
+          "submission_id": {
+            "type": "string"
+          },
+          "submission_revision": {
+            "type": "integer",
+            "description": "Revision to present on the next write. A replayed acknowledgement reports the current revision so a resumed transfer never presents a stale one."
+          },
+          "upload_id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UploadChunk": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submission_id",
+          "submission_revision",
+          "upload_id",
+          "next_offset",
+          "complete",
+          "replayed"
+        ],
+        "properties": {
+          "submission_id": {
+            "type": "string"
+          },
+          "submission_revision": {
+            "type": "integer",
+            "description": "Revision to present on the next write. A replayed acknowledgement reports the current revision so a resumed transfer never presents a stale one."
+          },
+          "upload_id": {
+            "type": "string"
+          },
+          "next_offset": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SourceInventory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "app_id",
+          "version",
+          "editable_digest",
+          "files",
+          "complete",
+          "items_total"
+        ],
+        "properties": {
+          "app_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "editable_digest": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileEntry"
+            }
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "limit_hit": {
+            "type": "boolean"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "items_total": {
+            "type": "integer"
+          }
+        }
+      },
+      "SourceChunk": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "encoding",
+          "content",
+          "offset",
+          "next_offset",
+          "eof",
+          "stored_size",
+          "stored_sha256",
+          "effective_limit"
+        ],
+        "properties": {
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf8",
+              "base64"
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "next_offset": {
+            "type": "integer"
+          },
+          "eof": {
+            "type": "boolean"
+          },
+          "stored_size": {
+            "type": "integer"
+          },
+          "stored_sha256": {
+            "type": "string"
+          },
+          "effective_limit": {
+            "type": "integer"
+          },
+          "upload_pending": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StagedFileRead": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submission_id",
+          "submission_revision",
+          "source_scope",
+          "file",
+          "pending"
+        ],
+        "properties": {
+          "submission_id": {
+            "type": "string"
+          },
+          "submission_revision": {
+            "type": "integer"
+          },
+          "source_scope": {
+            "type": "string",
+            "enum": [
+              "staged"
+            ]
+          },
+          "file": {
+            "$ref": "#/components/schemas/SourceChunk"
+          },
+          "pending": {
+            "type": "boolean",
+            "description": "True when a replacement upload is in progress for this path; file contains the last complete staged copy."
+          }
+        }
+      },
+      "TeamEditingRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "control_revision",
+          "enabled"
+        ],
+        "properties": {
+          "control_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The app's current control_revision from GET /api/v1/apps/{app_id}. A stale value is refused."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "true lets current workspace members publish source and restore earlier versions with their own identity; false returns to creator-only source changes. Source reads and history keep their workspace source-read authority. Source access exposes app data and runtime credentials."
+          }
+        }
+      },
+      "Revision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "commit",
+          "author_email",
+          "created_at",
+          "summary",
+          "is_current",
+          "is_active"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "description": "Monotonic accepted source version."
+          },
+          "commit": {
+            "type": "string",
+            "description": "Stable commit identity for this accepted revision."
+          },
+          "author_email": {
+            "type": "string",
+            "description": "Authenticated member who accepted this revision."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "summary": {
+            "type": "string",
+            "description": "Short server-generated summary of the accepted change."
+          },
+          "is_current": {
+            "type": "boolean",
+            "description": "True for the latest accepted source version."
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "True for the verified running release. May be false while a newer accepted revision is not serving."
+          },
+          "restored_from_version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Present when this revision copied an earlier version; omitted for an ordinary update."
+          }
+        }
+      },
+      "HistoryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revisions"
+        ],
+        "properties": {
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Revision"
+            },
+            "description": "Newest-first accepted source revisions. Contains no source contents or provider diagnostics."
+          },
+          "next_before_version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Pass as before_version to read the next older page. Omitted when there are no older revisions."
+          }
+        }
+      },
+      "RestoreRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "base_version",
+          "request_id",
+          "request_created_at"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Earlier source version whose complete tree is copied into a new revision."
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The app's exact current source_version. A stale value is refused."
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Durable retry identity. Reuse it only with identical restore arguments."
+          },
+          "request_created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this restore request was first created in UTC."
+          }
+        }
+      },
+      "Restore": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submission_id",
+          "app_id",
+          "version",
+          "replayed",
+          "source_outcome",
+          "deployment_requested",
+          "app"
+        ],
+        "properties": {
+          "submission_id": {
+            "type": "string",
+            "description": "Restore receipt identity when the core records one; may be empty."
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The new accepted source version created by the restore."
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "source_outcome": {
+            "type": "string"
+          },
+          "deployment_requested": {
+            "type": "boolean",
+            "description": "True only when the restore queued a deployment. A stopped app accepts the new source without starting."
+          },
+          "deployment_operation_id": {
+            "type": "integer",
+            "description": "The deployment operation queued by this restore, when one was requested. Absent for source-only acceptance."
+          },
+          "app": {
+            "$ref": "#/components/schemas/App"
+          }
+        }
+      }
+    }
+  }
+}

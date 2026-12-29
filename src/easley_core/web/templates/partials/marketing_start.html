@@ -1,0 +1,7 @@
+{% if chrome.signed_in %}
+<a class="preview-button border-transparent bg-btn text-btn-ink" href="/dashboard/">{% if chrome.lang == 'ja' %}ワークスペースを開く{% else %}Open workspace{% endif %}</a>
+{% elif not chrome.signup_enabled %}
+<a class="preview-button border-transparent bg-btn text-btn-ink" href="/login">{% if chrome.lang == 'ja' %}サインイン{% else %}Sign in{% endif %}</a>
+{% else %}
+<a class="preview-button border-transparent bg-btn text-btn-ink" href="{% if chrome.marketing_path == '/' %}#start{% elif chrome.marketing_path == '/ja' %}#pricing{% else %}/signup{% endif %}">{% if chrome.lang == 'ja' %}無料で始める{% else %}Start free{% endif %}</a>
+{% endif %}

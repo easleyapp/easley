@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% set landing_fonts = true %}
+{% block content %}
+<nav aria-label="Breadcrumb" class="mb-5 flex flex-wrap items-center gap-2 text-sm text-muted">
+<a href="/admin#workspaces" class="font-medium text-inksoft underline underline-offset-4 hover:text-ink">Workspaces</a>
+<span aria-hidden="true">/</span>
+<span class="break-all text-ink">{{ page.workspace.name }}</span>
+</nav>
+<section class="dashboard-banner" aria-labelledby="workspace-title">
+<h1 id="workspace-title" class="dashboard-title">{{ page.workspace.name }}</h1>
+<p class="mt-3 text-sm">Created {{ page.workspace.created }}</p>
+{% if page.workspace.kind == 'personal' and page.workspace.owner_email %}<p class="mt-1 wrap-anywhere text-sm">Owner: {{ page.workspace.owner_email }}</p>{% endif %}
+</section>
+
+<section id="workspace-access" aria-labelledby="workspace-access-title" class="ui-card mt-6 scroll-mt-6 p-5 sm:p-6">
+<h2 id="workspace-access-title" class="home-subheading">Access</h2>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">Choose who can join this workspace. Current access: <strong class="font-semibold text-ink">{{ page.join_mode_label }}</strong>. If a change would revoke pending invitations, you’ll see how many before you confirm.</p>
+{% if page.access_saved %}<p class="ui-alert mt-4 bg-success-soft font-medium text-success" role="status">Access settings saved.</p>{% endif %}
+{% if page.access_error %}<p class="ui-alert mt-4 bg-danger-soft text-danger" role="alert">{{ page.access_error }}</p>{% endif %}
+{% if page.confirm_access %}
+<section class="mt-5 rounded-control border border-warning-line bg-warning-soft p-4" aria-labelledby="access-confirm-title">
+<h3 id="access-confirm-title" class="font-semibold text-warning">Confirm access change</h3>
+<p class="mt-2 text-sm text-warning">Change access from <strong>{{ page.confirm_current_label }}</strong> to <strong>{{ page.confirm_new_label }}</strong>? This will revoke <strong>{{ page.confirm_revocations }}</strong> pending invitation{% if page.confirm_revocations != 1 %}s{% endif %} and free the reserved places. Existing members keep their access.</p>
+<form method="post" action="/admin/workspaces/{{ page.workspace.id }}/access" class="mt-4">
+<input type="hidden" name="csrf" value="{{ chrome.account_csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.policy_revision }}">
+<input type="hidden" name="join_mode" value="{{ page.confirm_join_mode }}">
+<input type="hidden" name="admitted_domain" value="{{ page.confirm_admitted_domain }}">
+<input type="hidden" name="confirm_revocations" value="{{ page.confirm_revocations }}">
+<button type="submit" class="ui-btn">Confirm and save access</button>
+</form>
+<a href="/admin/workspaces/{{ page.workspace.id }}#workspace-access" class="mt-3 inline-block text-sm font-medium text-ink underline underline-offset-4">Cancel and review current settings</a>
+</section>
+{% else %}
+<form method="post" action="/admin/workspaces/{{ page.workspace.id }}/access" class="mt-5">
+<input type="hidden" name="csrf" value="{{ chrome.account_csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.policy_revision }}">
+<fieldset>
+<legend class="ui-label">Who can join?</legend>
+<div class="grid gap-2 text-sm">
+<label class="flex cursor-pointer items-start gap-3 rounded-control border border-line bg-surface p-3">
+<input type="radio" name="join_mode" value="email"{% if page.join_mode == 'email' %} checked{% endif %} class="mt-1">
+<span><strong class="font-semibold text-ink">Invite a specific email</strong><span class="block text-inksoft">A person with an active invite who verifies the exact invited address. No domain auto-join.</span></span>
+</label>
+<label class="flex cursor-pointer items-start gap-3 rounded-control border border-line bg-surface p-3">
+<input type="radio" name="join_mode" value="link"{% if page.join_mode == 'link' %} checked{% endif %} class="mt-1">
+<span><strong class="font-semibold text-ink">Anyone with an invite link</strong><span class="block text-inksoft">One eligible person per link, after verifying their own email. No public enrollment or domain auto-join.</span></span>
+</label>
+<label class="flex cursor-pointer items-start gap-3 rounded-control border border-line bg-surface p-3">
+<input type="radio" name="join_mode" value="domain"{% if page.join_mode == 'domain' %} checked{% endif %} class="mt-1">
+<span><strong class="font-semibold text-ink">Verified work domain</strong><span class="block text-inksoft">Anyone verifying an address at that exact admitted domain, subject to capacity. An issued invite is bound to a specific address at that domain.</span></span>
+</label>
+</div>
+</fieldset>
+<label for="access-admitted-domain" class="ui-label mt-4">Admitted work-email domain <span class="font-normal text-muted">(only for Verified work domain)</span></label>
+<input id="access-admitted-domain" name="admitted_domain" type="text" value="{{ page.admitted_domain }}" placeholder="example.com" maxlength="253" autocomplete="off" autocapitalize="none" spellcheck="false" class="ui-field">
+<p class="ui-hint">Enter an exact work domain without @, a URL or a path. Leaving domain mode removes the auto-join authority; the domain is never transferred implicitly.</p>
+<div class="ui-form-actions"><button type="submit" class="ui-btn">Save access</button></div>
+</form>
+{% endif %}
+</section>
+
+<section id="workspace-invitations" aria-labelledby="workspace-invitations-title" class="ui-card mt-6 scroll-mt-6 p-5 sm:p-6">
+<h2 id="workspace-invitations-title" class="home-subheading">Members and invitations</h2>
+<p class="mt-2 text-sm marketing-secondary">{{ page.usage_capacity }} · Available places: {{ page.available_places }}. Invitations expire after seven days and each reserves one place.</p>
+
+<h3 class="mt-5 font-display text-xl font-medium text-ink">Issue an invitation</h3>
+{% if page.invite_error %}<p role="alert" class="ui-alert mt-3 bg-danger-soft text-danger">{{ page.invite_error }}</p>{% endif %}
+<form method="post" action="/admin/workspaces/{{ page.workspace.id }}/invitations" class="mt-3 grid gap-3 sm:grid-cols-2">
+<input type="hidden" name="csrf" value="{{ chrome.account_csrf_token }}">
+<div class="sm:col-span-2 rounded-control bg-surface-2 p-3 text-sm text-inksoft">
+<dl class="grid gap-1 sm:grid-cols-3">
+<div><dt class="inline text-muted">Destination:</dt> <dd class="inline text-ink">{{ page.workspace.name }}</dd></div>
+<div><dt class="inline text-muted">Restriction:</dt> <dd class="inline text-ink">{% if page.join_mode == 'link' %}Anyone with the link (one eligible person){% elif page.join_mode == 'domain' %}Only an exact invited email at {{ page.admitted_domain }}{% else %}Only an exact invited email{% endif %}</dd></div>
+<div><dt class="inline text-muted">Expires:</dt> <dd class="inline text-ink">7 days after issue</dd></div>
+</dl>
+<p class="mt-1">Available places before issuing: <strong class="font-semibold text-ink">{{ page.available_places }}</strong>.</p>
+</div>
+<div class="sm:col-span-2">
+{% if page.join_mode == 'link' %}
+<label for="admin-invite-email" class="ui-label">Delivery email <span class="font-normal text-muted">(optional)</span></label>
+<input id="admin-invite-email" name="email" type="email" value="{{ page.invite_email }}" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" class="ui-field">
+<p class="ui-hint">Leave blank to copy the link. If you email this link, the delivery address does not restrict redemption: any eligible person who verifies their own email can use it.</p>
+{% elif page.join_mode == 'domain' %}
+<label for="admin-invite-email" class="ui-label">Recipient’s work email at {{ page.admitted_domain }}</label>
+<input id="admin-invite-email" name="email" type="email" value="{{ page.invite_email }}" required maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" class="ui-field">
+<p class="ui-hint">The invitation works only for this exact address at {{ page.admitted_domain }}.</p>
+{% else %}
+<label for="admin-invite-email" class="ui-label">Recipient’s email</label>
+<input id="admin-invite-email" name="email" type="email" value="{{ page.invite_email }}" required maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" class="ui-field">
+<p class="ui-hint">The invitation works only for this exact address.</p>
+{% endif %}
+</div>
+<label class="sm:col-span-2 flex cursor-pointer items-start gap-3 text-sm/5 font-medium">
+<input type="checkbox" name="send_email" value="1"{% if page.invite_send_email %} checked{% endif %} class="ui-checkbox">
+<span>Send the invitation email. Leave unchecked to copy the private link yourself; the invitation is saved either way.</span>
+</label>
+<div class="ui-form-actions sm:col-span-2"><button type="submit" class="ui-btn">Create invitation</button></div>
+</form>
+
+{% if page.invite_url %}<div class="mt-5 rounded-control border border-line bg-surface-2 p-4" role="status">
+<span class="inline-block rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success">Invitation ready</span>
+<p class="mt-2 font-semibold">{{ page.invite_recipient or "Copy invite link" }}</p>
+{% if page.invite_notice %}<p class="mt-2 text-sm text-inksoft">{{ page.invite_notice }}</p>{% endif %}
+<p class="mt-2 text-sm text-inksoft">Restriction: {{ page.invite_restriction }}. Expires {{ page.invite_expires }}. This private link is shown once; send it privately. If it is lost, reissue the invitation to replace its token.</p>
+<label for="admin-workspace-invite-url" class="ui-label mt-4">Private invitation link</label>
+<div class="flex min-w-0 gap-2">
+<input id="admin-workspace-invite-url" type="text" readonly value="{{ page.invite_url }}" class="ui-field font-code text-[13px]">
+<button type="button" data-copy-target="admin-workspace-invite-url" class="ui-btn ui-btn-secondary shrink-0">Copy invite link</button>
+</div>
+<p id="admin-workspace-invite-url-feedback" class="mt-2 min-h-5 text-sm text-inksoft" aria-live="polite"></p>
+</div>{% endif %}
+
+<h3 class="mt-8 font-display text-xl font-medium text-ink">Pending and recent invitations</h3>
+{% if page.invitations %}
+<div class="mt-3 overflow-x-auto rounded-control border border-line bg-surface">
+<table class="w-full min-w-[44rem] border-collapse text-left text-sm">
+<thead class="border-b border-line bg-surface-2 text-sm text-inksoft">
+<tr><th scope="col" class="px-4 py-3 font-medium">Restriction</th><th scope="col" class="px-4 py-3 font-medium">Recipient / delivery</th><th scope="col" class="px-4 py-3 font-medium">Issuer</th><th scope="col" class="px-4 py-3 font-medium">Created / expires</th><th scope="col" class="px-4 py-3 font-medium">Status</th><th scope="col" class="px-4 py-3 font-medium">Actions</th></tr>
+</thead>
+<tbody class="divide-y divide-line">
+{% for invite in page.invitations %}
+<tr class="align-top">
+<td class="px-4 py-3 text-ink">{{ invite.restriction }}</td>
+<td class="break-all px-4 py-3 text-inksoft">{% if invite.email %}{{ invite.email }}{% elif invite.delivery_email %}{{ invite.delivery_email }}{% else %}Copy-only link{% endif %}{% if invite.email and invite.delivery_email %}<p class="mt-1 text-xs text-muted">Delivery: {{ invite.delivery_email }}</p>{% endif %}</td>
+<td class="px-4 py-3 text-inksoft">{{ invite.issuer or "admin" }}</td>
+<td class="px-4 py-3 text-muted">{{ invite.created }}{% if invite.expires %}<p class="mt-1 text-xs">Expires {{ invite.expires }}</p>{% endif %}</td>
+<td class="px-4 py-3"><span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {% if invite.status == 'Active' %}bg-success-soft text-success{% elif invite.status == 'Revoked' %}bg-danger-soft text-danger{% else %}bg-surface-2 text-inksoft{% endif %}">{{ invite.status }}</span></td>
+<td class="px-4 py-3">
+{% if invite.id and invite.status == 'Active' %}
+<div class="flex flex-wrap gap-2">
+<form method="post" action="/admin/workspaces/{{ page.workspace.id }}/invitations/{{ invite.id }}/reissue"><input type="hidden" name="csrf" value="{{ chrome.account_csrf_token }}"><button type="submit" class="ui-btn ui-btn-secondary">Reissue</button></form>
+{% if invite.status == 'Active' %}<form method="post" action="/admin/workspaces/{{ page.workspace.id }}/invitations/{{ invite.id }}/revoke"><input type="hidden" name="csrf" value="{{ chrome.account_csrf_token }}"><button type="submit" class="ui-btn ui-btn-quiet text-danger">Revoke</button></form>{% endif %}
+</div>
+{% else %}<span class="text-muted">—</span>{% endif %}
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="mt-3 rounded-card border border-dashed border-line bg-surface p-5 text-inksoft">No invitations yet.</p>
+{% endif %}
+
+<h3 class="mt-8 font-display text-xl font-medium text-ink">Members</h3>
+{% if page.member_removed %}<p class="ui-alert mt-3 bg-success-soft font-medium text-success" role="status">Member removed.</p>{% endif %}
+{% if page.members %}
+<div class="ui-card mt-3 overflow-x-auto">
+<table class="w-full border-collapse text-left text-sm">
+<thead class="border-b border-line bg-surface-2 text-sm text-inksoft">
+<tr><th scope="col" class="px-5 py-3 font-medium">Email</th><th scope="col" class="px-5 py-3 font-medium">Status</th><th scope="col" class="px-5 py-3 font-medium">Joined / invited</th><th scope="col" class="px-5 py-3 font-medium">Actions</th></tr>
+</thead>
+<tbody class="divide-y divide-line">
+{% for member in page.members %}
+<tr class="align-top">
+<th scope="row" class="break-all px-5 py-4 text-left font-normal text-ink">{{ member.email }}</th>
+<td class="px-5 py-4">{% if member.pending %}<span class="inline-flex rounded-full bg-warning-soft px-3 py-1 text-xs font-semibold text-warning">Pending</span>{% else %}<span class="inline-flex rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success">Joined</span>{% endif %}</td>
+<td class="px-5 py-4 text-muted">{{ member.created }}{% if member.pending %}<p class="mt-1 text-xs">Expires {{ member.expires }}</p>{% endif %}</td>
+<td class="px-5 py-4">{% if not member.pending and member.user_id %}<a href="/admin/workspaces/{{ page.workspace.id }}/members/{{ member.user_id }}/remove" class="text-sm font-medium text-danger underline underline-offset-4 hover:text-ink">Remove member</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="ui-card mt-3 p-6 text-inksoft">{% if page.member_after %}No members on this page.{% else %}This workspace has no members yet.{% endif %}</p>
+{% endif %}
+{% if page.member_after or page.next_member_after %}<nav aria-label="Member pages" class="mt-4 flex flex-wrap gap-4 text-sm font-medium">
+{% if page.member_after %}<a href="/admin/workspaces/{{ page.workspace.id }}{% if page.after %}?after={{ page.after }}{% endif %}#workspace-invitations" class="text-inksoft underline underline-offset-4 hover:text-ink">First page</a>{% endif %}
+{% if page.next_member_after %}<a href="/admin/workspaces/{{ page.workspace.id }}?member_after={{ page.next_member_after }}{% if page.after %}&amp;after={{ page.after }}{% endif %}#workspace-invitations" class="text-inksoft underline underline-offset-4 hover:text-ink">More members</a>{% endif %}
+</nav>{% endif %}
+</section>
+
+<section id="workspace-hosting" aria-labelledby="workspace-hosting-title" class="ui-card mt-6 scroll-mt-6 p-5 sm:p-6">
+<h2 id="workspace-hosting-title" class="home-subheading">Hosting</h2>
+{% if page.hosting_saved %}<p class="ui-alert mt-4 bg-success-soft font-medium text-success" role="status">Hosting settings saved.</p>{% endif %}
+{% if page.hosting_error %}<p class="ui-alert mt-4 bg-danger-soft text-danger" role="alert">{{ page.hosting_error }}</p>{% endif %}
+<div class="mt-4 grid gap-4 sm:grid-cols-2">
+<div class="rounded-control bg-surface-2 p-4">
+<h3 class="font-semibold text-ink">Workspace permission</h3>
+<p class="mt-2 text-sm marketing-secondary">Current permission: <strong class="font-semibold text-ink">{% if page.custom_domains_enabled %}Custom domains enabled{% else %}Custom domains disabled{% endif %}</strong>.</p>
+<form method="post" action="/admin/workspaces/{{ page.workspace.id }}/hosting" class="mt-3">
+<input type="hidden" name="csrf" value="{{ chrome.account_csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.policy_revision }}">
+<label class="flex cursor-pointer items-start gap-3 text-sm/5 font-medium">
+<input type="checkbox" name="custom_domains_enabled" value="1"{% if page.custom_domains_enabled %} checked{% endif %} class="ui-checkbox">
+<span>Allow app creators to connect custom domains for apps in this workspace.</span>
+</label>
+<p class="mt-3 text-sm marketing-secondary">Turning this off blocks new registrations and connection of unfinished setups, including pending switch confirmations. Unfinished background work pauses and resumes through fresh DNS, ownership, HTTPS and revision checks if you turn it back on. Connected hostnames keep serving, renewing and undergoing ordinary security checks. You can still disconnect or clean up a domain; turning this off is not a takedown mechanism.</p>
+<div class="ui-form-actions"><button type="submit" class="ui-btn">Save hosting</button></div>
+</form>
+</div>
+<div class="rounded-control bg-surface-2 p-4">
+<h3 class="font-semibold text-ink">Installation hosting status</h3>
+<p class="mt-2 text-sm marketing-secondary">{{ page.install_hosting_label }}</p>
+<p class="mt-2 text-sm marketing-secondary">Custom domains are effective only when this workspace permission is on and installation hosting configuration and capacity are available. Native app addresses continue to work.</p>
+</div>
+</div>
+</section>
+
+<section id="workspace-limits" aria-labelledby="workspace-limits-title" class="ui-card mt-6 p-5 sm:p-6">
+<h2 id="workspace-limits-title" class="home-subheading">Limits</h2>
+<p class="mt-2 text-sm marketing-secondary" id="limits-help">Enter a custom limit or leave the field blank to use the default. Lowering a limit keeps existing apps, members and invitations.</p>
+{% if page.limits_saved %}<p class="ui-alert mt-4 bg-success-soft font-medium text-success" role="status">Workspace limits saved.</p>{% endif %}
+<form method="post" action="/admin/workspaces/{{ page.workspace.id }}/limits" class="mt-5" aria-describedby="limits-help">
+<input type="hidden" name="csrf" value="{{ chrome.account_csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.limits_revision }}">
+<div class="grid gap-4 sm:grid-cols-2">
+<div>
+<label for="workspace-app-limit" class="ui-label">Apps <span class="font-normal text-muted">(optional)</span></label>
+<input id="workspace-app-limit" name="app_limit" type="number" min="1" step="1" inputmode="numeric" value="{% if page.app_limit %}{{ page.app_limit }}{% endif %}" placeholder="{{ page.default_app_limit }}" aria-describedby="workspace-app-default" class="ui-field">
+<p id="workspace-app-default" class="ui-hint">Default: {{ page.default_app_limit }}</p>
+</div>
+<div>
+<label for="workspace-member-limit" class="ui-label">Members <span class="font-normal text-muted">(optional)</span></label>
+<input id="workspace-member-limit" name="member_limit" type="number" min="1" step="1" inputmode="numeric" value="{% if page.member_limit %}{{ page.member_limit }}{% endif %}" placeholder="{{ page.default_member_limit }}" aria-describedby="workspace-member-default" class="ui-field">
+<p id="workspace-member-default" class="ui-hint">Default: {{ page.default_member_limit }}</p>
+</div>
+</div>
+<div class="ui-form-actions"><button type="submit" class="ui-btn">Save limits</button></div>
+</form>
+</section>
+
+<section id="workspace-apps" aria-labelledby="workspace-apps-title" class="mt-10 scroll-mt-6">
+<h2 id="workspace-apps-title" class="home-subheading">Apps</h2>
+{% if page.apps %}
+<div class="ui-card mt-4 overflow-x-auto">
+<table class="w-full min-w-[52rem] border-collapse text-left text-sm">
+<thead class="border-b border-line bg-surface-2 text-sm text-inksoft">
+<tr>
+<th scope="col" class="px-5 py-3 font-medium">App</th>
+<th scope="col" class="px-5 py-3 font-medium">Visibility</th>
+<th scope="col" class="px-5 py-3 font-medium">Status</th>
+<th scope="col" class="px-5 py-3 font-medium">App owner</th>
+<th scope="col" class="px-5 py-3 font-medium">Last source update</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-line">
+{% for app in page.apps %}
+<tr class="align-top">
+<th scope="row" class="px-5 py-4 text-left font-normal">
+<span class="wrap-anywhere font-display text-lg font-medium text-ink">{{ app.name }}</span>
+{% if app.public_url %}<a href="{{ app.public_url }}" target="_blank" rel="noopener noreferrer" class="mt-2 block text-sm font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">Open public app ↗</a>{% endif %}
+</th>
+<td class="px-5 py-4">{% if app.public %}<span class="inline-flex rounded-full border border-line bg-info-soft px-3 py-1 text-xs font-semibold text-info">Public</span>{% else %}<span class="inline-flex rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-semibold text-inksoft">Private</span>{% endif %}</td>
+<td class="px-5 py-4">{% if app.active %}<span class="inline-flex rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success">Active</span>{% else %}<span class="inline-flex rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold text-muted">Inactive</span><p class="mt-2 text-xs text-inksoft">{{ app.status }}</p>{% endif %}</td>
+<td class="px-5 py-4"><p class="break-all text-ink">{{ app.creator_email }}</p><p class="mt-2 text-xs leading-relaxed text-muted">{{ app.created }}</p></td>
+<td class="px-5 py-4">{% if app.updated_at %}<p class="break-all text-ink">{{ app.updated_by_email }}</p><p class="mt-2 text-xs leading-relaxed text-muted">{{ app.updated }}</p>{% else %}<p class="text-inksoft">No source updates yet.</p>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="ui-card mt-6 p-6 text-inksoft">{% if page.after %}No apps on this page.{% else %}This workspace has no apps yet.{% endif %}</p>
+{% endif %}
+{% if page.after or page.next_after %}<nav aria-label="App pages" class="mt-6 flex flex-wrap gap-4 text-sm font-medium">
+{% if page.after %}<a href="/admin/workspaces/{{ page.workspace.id }}{% if page.member_after %}?member_after={{ page.member_after }}{% endif %}#workspace-apps" class="text-inksoft underline underline-offset-4 hover:text-ink">First page</a>{% endif %}
+{% if page.next_after %}<a href="/admin/workspaces/{{ page.workspace.id }}?after={{ page.next_after }}{% if page.member_after %}&amp;member_after={{ page.member_after }}{% endif %}#workspace-apps" class="text-inksoft underline underline-offset-4 hover:text-ink">More apps</a>{% endif %}
+</nav>{% endif %}
+</section>
+
+<section id="workspace-history" aria-labelledby="workspace-history-title" class="mt-10 scroll-mt-6">
+<h2 id="workspace-history-title" class="home-subheading">Audit log</h2>
+{% set audit_export_url = "/admin/workspaces/" ~ page.workspace.id ~ "/audit/export" %}
+{% include "partials/audit_entries.html" %}
+{% if page.history_before or page.history_next_before %}<nav aria-label="History pages" class="mt-5 flex flex-wrap gap-4 text-sm font-medium">
+{% if page.history_before %}<a href="/admin/workspaces/{{ page.workspace.id }}#workspace-history" class="text-inksoft underline underline-offset-4 hover:text-ink">Newest entries</a>{% endif %}
+{% if page.history_next_before %}<a href="/admin/workspaces/{{ page.workspace.id }}?history_before={{ page.history_next_before }}#workspace-history" class="text-inksoft underline underline-offset-4 hover:text-ink">Older entries</a>{% endif %}
+</nav>{% endif %}
+</section>
+{% include "partials/copy_script.html" %}
+{% endblock %}

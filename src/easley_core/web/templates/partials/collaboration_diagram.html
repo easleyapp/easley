@@ -1,0 +1,53 @@
+{% set ja = chrome.lang == 'ja' %}
+<figure role="img" aria-label="{% if ja %}トムはChatGPTに顧客ダッシュボードを依頼し、Easleyでチームが使えるようにします。顧客24人のうち22人は利用中、2人は7日以上利用していません。マヤはClaudeを使い、4日間利用していない顧客へのリマインダーメールと、ダッシュボードのメール送信欄を追加します。ジョーダン・リーとケイシー・ンの両方に送信済みのチェックが付いています。未利用の期間ごとに1通だけ送り、利用を再開した顧客には送りません。{% else %}Tom asks ChatGPT to build a client dashboard hosted on Easley for his team. It shows 24 clients, 22 active and two inactive for at least seven days. Maya adds a day-four reminder email with Claude and updates the dashboard with an Emailed column. Jordan Lee and Casey Ng are both checked as emailed. It sends once per inactive period and skips clients who become active again.{% endif %}">
+<div class="grid gap-6 sm:grid-cols-2">
+<div class="min-w-0 overflow-hidden rounded-[20px] border border-line bg-surface shadow-card">
+<div class="border-b border-line bg-surface-2 px-4 py-3 sm:px-5">
+<h3 class="text-base">{% if ja %}1. トムが顧客ダッシュボードを作る。{% else %}1. Tom builds a client dashboard.{% endif %}</h3>
+</div>
+<div class="p-4 sm:p-5">
+<p class="text-sm leading-relaxed marketing-secondary">{% if ja %}<span class="inline-flex rounded-full bg-btn px-2.5 py-0.5 font-medium text-btn-ink">ChatGPT</span>に依頼：「チーム用の顧客ダッシュボードをEasleyで作って。」{% else %}Asks <span class="inline-flex rounded-full bg-btn px-2.5 py-0.5 font-medium text-btn-ink">ChatGPT</span>: “Build a client dashboard for our team on Easley.”{% endif %}</p>
+<div class="mt-3 overflow-hidden rounded-xl border border-line">
+<div class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2 px-3 py-2 text-sm">
+<span class="font-medium">{% if ja %}顧客ダッシュボード{% else %}Client dashboard{% endif %}</span>
+</div>
+<dl class="grid grid-cols-3 gap-2 p-3 text-sm">
+<div class="rounded-lg bg-surface-2 px-2 py-2"><dt class="marketing-secondary">{% if ja %}顧客数{% else %}Clients{% endif %}</dt><dd class="mt-1 font-code text-lg">24</dd></div>
+<div class="rounded-lg bg-surface-2 px-2 py-2"><dt class="marketing-secondary">{% if ja %}利用中{% else %}Active{% endif %}</dt><dd class="mt-1 font-code text-lg">22</dd></div>
+<div class="rounded-lg bg-accent px-2 py-2 text-accent-ink"><dt>{% if ja %}7日以上未利用{% else %}Inactive 7+ days{% endif %}</dt><dd class="mt-1 font-code text-lg">2</dd></div>
+</dl>
+<table class="w-full text-left text-sm">
+<thead class="bg-surface-2 marketing-secondary"><tr><th scope="col" class="px-3 py-2 font-medium">{% if ja %}顧客{% else %}Client{% endif %}</th><th scope="col" class="px-3 py-2 text-right font-medium">{% if ja %}最終利用{% else %}Last active{% endif %}</th></tr></thead>
+<tbody class="divide-y divide-line">
+<tr><td class="px-3 py-2">{% if ja %}ジョーダン・リー{% else %}Jordan Lee{% endif %}</td><td class="px-3 py-2 text-right font-code">{% if ja %}8日前{% else %}8 days ago{% endif %}</td></tr>
+<tr><td class="px-3 py-2">{% if ja %}ケイシー・ン{% else %}Casey Ng{% endif %}</td><td class="px-3 py-2 text-right font-code">{% if ja %}11日前{% else %}11 days ago{% endif %}</td></tr>
+</tbody>
+</table>
+</div>
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">{% if ja %}7日以上利用していない顧客が2人います。{% else %}2 inactive clients in the past 7+ days.{% endif %}</p>
+</div>
+</div>
+<div class="min-w-0 overflow-hidden rounded-[20px] border border-line bg-surface shadow-card">
+<div class="border-b border-line bg-surface-2 px-4 py-3 sm:px-5">
+<h3 class="text-base">{% if ja %}2. マヤがリマインダーメールを追加し、ダッシュボードを更新する。{% else %}2. Maya adds a reminder email and updates the dashboard.{% endif %}</h3>
+</div>
+<div class="p-4 sm:p-5">
+<p class="text-sm leading-relaxed marketing-secondary">{% if ja %}<span class="inline-flex rounded-full bg-btn px-2.5 py-0.5 font-medium text-btn-ink">Claude</span>に依頼：「トムのダッシュボードに、未利用4日目のリマインダーメールを追加して。」{% else %}Asks <span class="inline-flex rounded-full bg-btn px-2.5 py-0.5 font-medium text-btn-ink">Claude</span>: “Add a day-four reminder email to Tom's dashboard.”{% endif %}</p>
+<dl class="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line text-sm">
+<div class="flex justify-between gap-3 bg-surface-2 px-3 py-2.5"><dt class="shrink-0 marketing-secondary">{% if ja %}条件{% else %}When{% endif %}</dt><dd class="text-right font-code">{% if ja %}4日間利用なし{% else %}4 days inactive{% endif %}</dd></div>
+<div class="flex justify-between gap-3 bg-accent px-3 py-2.5 text-accent-ink"><dt class="flex shrink-0 items-start gap-1"><svg viewBox="0 0 16 16" class="mt-0.5 h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 2v12m-4-4 4 4 4-4"/></svg>{% if ja %}処理{% else %}Then{% endif %}</dt><dd class="text-right"><span class="block font-medium">{% if ja %}確認メールを送信{% else %}Send a check-in email{% endif %}</span><span class="block">{% if ja %}件名：お困りごとはありませんか{% else %}Subject: Checking in{% endif %}</span></dd></div>
+</dl>
+<div class="mt-3 overflow-hidden rounded-xl border border-line">
+<table class="w-full text-left text-sm">
+<thead class="bg-surface-2 marketing-secondary"><tr><th scope="col" class="px-2 py-2 font-medium">{% if ja %}顧客{% else %}Client{% endif %}</th><th scope="col" class="px-2 py-2 text-right font-medium">{% if ja %}最終利用{% else %}Last active{% endif %}</th><th scope="col" class="px-2 py-2 text-center font-medium">{% if ja %}メール送信{% else %}Emailed{% endif %}</th></tr></thead>
+<tbody class="divide-y divide-line">
+<tr><td class="px-2 py-2">{% if ja %}ジョーダン・リー{% else %}Jordan Lee{% endif %}</td><td class="px-2 py-2 text-right font-code">{% if ja %}8日前{% else %}8 days ago{% endif %}</td><td class="px-2 py-2"><svg viewBox="0 0 16 16" class="mx-auto h-4 w-4 text-success" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 8 3 3 7-7"/></svg><span class="sr-only">{% if ja %}送信済み{% else %}Sent{% endif %}</span></td></tr>
+<tr><td class="px-2 py-2">{% if ja %}ケイシー・ン{% else %}Casey Ng{% endif %}</td><td class="px-2 py-2 text-right font-code">{% if ja %}11日前{% else %}11 days ago{% endif %}</td><td class="px-2 py-2"><svg viewBox="0 0 16 16" class="mx-auto h-4 w-4 text-success" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 8 3 3 7-7"/></svg><span class="sr-only">{% if ja %}送信済み{% else %}Sent{% endif %}</span></td></tr>
+</tbody>
+</table>
+</div>
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">{% if ja %}未利用の期間ごとに1通だけ送ります。利用を再開した顧客には送りません。{% else %}One email per inactive period. Skip returning clients.{% endif %}</p>
+</div>
+</div>
+</div>
+</figure>

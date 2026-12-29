@@ -1,0 +1,64 @@
+<script>
+(function () {
+  function feedbackFor(field) {
+    return document.getElementById(field.id + '-feedback');
+  }
+
+  function setFeedback(field, message) {
+    var feedback = feedbackFor(field);
+    if (feedback) { feedback.textContent = message; }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-copy-target]'), function (button) {
+    button.addEventListener('click', function () {
+      var field = document.getElementById(button.getAttribute('data-copy-target'));
+      if (!field) { return; }
+      setFeedback(field, '');
+
+      function copied() { setFeedback(field, 'Copied to clipboard.'); }
+
+      function fallback() {
+        field.focus();
+        if (typeof field.select === 'function') {
+          field.select();
+        } else {
+          var selection = window.getSelection();
+          if (selection) {
+            var range = document.createRange();
+            range.selectNodeContents(field);
+            selection.removeAllRanges();
+            selection.addRange(range);
+          }
+        }
+        var copiedByBrowser = false;
+        try {
+          copiedByBrowser = document.execCommand('copy');
+        } catch (e) {
+          copiedByBrowser = false;
+        }
+        if (copiedByBrowser) {
+          button.focus();
+          copied();
+          return;
+        }
+        setFeedback(field, 'Copy the selected text with your browser’s copy command.');
+      }
+
+      var text = 'value' in field ? field.value : field.textContent;
+      if (!text) {
+        setFeedback(field, 'Nothing to copy.');
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          navigator.clipboard.writeText(text).then(copied, fallback);
+        } catch (e) {
+          fallback();
+        }
+      } else {
+        fallback();
+      }
+    });
+  });
+})();
+</script>

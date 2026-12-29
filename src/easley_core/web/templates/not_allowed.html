@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div>
+<h1 class="font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.02em]">Not allowed</h1>
+<p class="mt-4 text-inksoft">This site belongs to the {{ page.site_workspace }} workspace. You are signed in as {{ page.user_email }}.</p>
+<form method="post" action="/logout" class="mt-6">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<button type="submit" class="ui-btn">Sign out</button>
+</form>
+</div>
+{% endblock %}

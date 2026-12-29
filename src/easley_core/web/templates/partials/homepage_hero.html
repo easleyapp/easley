@@ -1,0 +1,24 @@
+<div class="grid md:grid-cols-[1fr_7fr_1fr]">
+  <figure aria-label="{{ page.demo.region_label }}" class="grid items-center gap-3 rounded-[24px] bg-home-charcoal p-4 text-left shadow-dialog sm:grid-cols-[1fr_auto_1.1fr] md:col-start-2">
+    <div class="rounded-2xl bg-surface p-4 text-ink">
+      <p class="mb-2 text-sm marketing-secondary">{{ page.demo.request_label }}</p>
+      <p class="rounded-[10px_10px_3px_10px] bg-info-soft px-3 py-2">{{ page.demo.prompt }}</p>
+      <p class="mt-2 text-sm marketing-secondary">{% if ja %}ChatGPT、Claudeなどに対応{% else %}Works with ChatGPT, Claude and more.{% endif %}</p>
+    </div>
+    <span aria-hidden="true" class="justify-self-center rotate-90 text-3xl text-home-lime sm:rotate-0">⟶</span>
+    <div class="rounded-2xl bg-surface px-4 text-sm text-ink">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-2 py-3">
+        <strong>{{ page.demo.app_name }}</strong><span class="font-semibold text-success">{{ page.demo.run_tag }}</span>
+      </div>
+      <dl class="divide-y divide-line border-t border-line">
+        {% for label, value in [
+          (page.demo.deal_label, page.demo.deal_value),
+          (page.demo.rate_label, page.demo.rate_value),
+          (page.demo.result_label, page.demo.result_value)
+        ] %}
+        <div class="flex items-baseline justify-between gap-2 py-2"><dt class="marketing-secondary">{{ label }}</dt><dd class="font-semibold">{{ value }}</dd></div>
+        {% endfor %}
+      </dl>
+    </div>
+  </figure>
+</div>

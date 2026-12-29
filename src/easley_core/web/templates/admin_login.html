@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "partials/form_controls.html" import password_field %}
+{% set landing_fonts = true %}
+{% block content %}
+<header class="flex flex-wrap items-center justify-between gap-4 border-b border-line py-4">
+{% include "partials/brand.html" %}
+<nav aria-label="Admin sign in navigation" class="flex items-center gap-3 text-sm sm:gap-4">
+<a href="/" class="text-inksoft transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">Home</a>
+<a href="/login?return_to=%2Fadmin" class="text-inksoft transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">Email sign-in</a>
+{% include "partials/theme_toggle.html" %}
+</nav>
+</header>
+
+<div class="mt-8 grid sm:mt-10 lg:grid-cols-4">
+<section id="admin-login" class="min-w-0 lg:col-span-2 lg:col-start-2" aria-labelledby="admin-login-title">
+<h1 id="admin-login-title" class="font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">Admin sign in</h1>
+<p class="mt-3 text-lg marketing-secondary">Use the password set for this Easley operator account.</p>
+{% if page.error %}<p role="alert" class="ui-alert mt-5 bg-danger-soft text-danger">{{ page.error }}</p>{% endif %}
+<div class="mt-6 rounded-dialog bg-accent p-4 text-accent-ink shadow-card selection:bg-btn selection:text-btn-ink sm:p-6">
+<form method="post" action="/admin/login">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<label for="admin-email" class="ui-label text-accent-ink">Work email</label>
+<input id="admin-email" type="email" name="email" value="{{ page.email }}" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" autofocus class="ui-field focus-visible:outline-accent-ink">
+<label for="admin-password" class="ui-label mt-4 text-accent-ink">Password</label>
+{% call password_field("admin-password") %}
+<input id="admin-password" type="password" name="password" autocomplete="current-password" required aria-describedby="admin-password-help" class="ui-field col-start-1 row-start-1 focus-visible:outline-accent-ink">
+{% endcall %}
+<p id="admin-password-help" class="ui-hint text-accent-ink">At least 8 characters. Spaces count.</p>
+<div class="ui-form-actions border-accent-ink/20">
+<button type="submit" class="ui-btn focus-visible:outline-accent-ink">Sign in</button>
+</div>
+</form>
+</div>
+</section>
+</div>
+<script src="{{ chrome.asset_base_url }}/static/form-controls.js?v={{ asset_version }}" defer></script>
+{% endblock %}

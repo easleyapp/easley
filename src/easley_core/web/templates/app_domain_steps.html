@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% from "partials/workspace_header.html" import workspace_header with context %}
+{% from "partials/form_controls.html" import select_field %}
+{% from "partials/app_domain_steps.html" import domain_steps, record_table, domain_form %}
+{% set landing_fonts = true %}
+{% block content %}
+{% set live = page.is_connected and not page.app_unavailable %}
+{% set switch = page.is_ready and page.routing_state != 'empty' %}
+{% set provider = page.provider_label if page.dns_provider_named else 'your DNS provider' %}
+{% set terminal = page.setup_expired or page.hostname_claimed or page.is_disconnecting %}
+{% set root_at_godaddy = page.dns_provider == 'godaddy' and page.primary == page.dns_zone %}
+{% set routing_only = page.routing_state != 'empty' and page.connection_requested %}
+{% set records = page.provider_records + page.https_records %}
+{% if page.is_draft %}{% set records = page.ownership_records %}{% endif %}
+{% if page.connection_requested and not root_at_godaddy %}{% set records = records + page.routing_records %}{% endif %}
+<section class="mb-12" aria-labelledby="domain-title"{% if page.auto_progress and not terminal %} data-domain-progress="{{ page.href }}/progress" data-domain-version="{{ page.progress_version }}"{% endif %}>
+{% call workspace_header(page.app.name, [(page.workspace_name, '/workspace/domains')]) %}
+<h1 id="domain-title" class="workspace-title">
+{% if page.is_disconnecting %}Removing {{ page.primary }}
+{% elif live %}{{ page.primary }} is live
+{% elif page.is_connected %}Domain connected — app unavailable
+{% elif switch %}Ready to switch {{ page.primary }}
+{% elif terminal %}Set up {{ page.primary }}
+{% elif routing_only %}Switch {{ page.primary }} to Easley
+{% elif records %}Add {{ records|length }} {{ 'record' if records|length == 1 else 'records' }} at {{ provider }}
+{% else %}Connect {{ page.primary }}
+{% endif %}
+</h1>
+<p class="mt-2 text-sm">
+{% if live %}People who can access {{ page.app.name }} can now open it at this address.
+{% elif page.is_connected %}Start or deploy {{ page.app.name }} from the dashboard to serve it here.
+{% elif page.is_disconnecting %}New traffic to this address is blocked while Easley removes the connection.
+{% elif switch %}Your current DNS stays in place until you are ready to switch.
+{% else %}Use this address for {{ page.app.name }}. Its Easley address stays available whenever the app is running.
+{% endif %}
+</p>
+{% endcall %}
+{{ domain_steps(3 if page.is_connected or switch or page.connection_requested else 2, page.is_connected) }}
+{% if page.notice %}<p class="ui-alert mt-4 bg-info-soft text-info" role="status">{{ page.notice }}</p>{% endif %}
+{% if page.error %}<p class="ui-alert mt-4 bg-danger-soft text-danger" role="alert">{{ page.error }}</p>{% endif %}
+{% if page.attention %}<p class="ui-alert mt-4 bg-warning-soft text-warning" role="status">{{ page.attention }}</p>{% endif %}
+{% if page.paused %}<div class="ui-alert mt-4 bg-warning-soft text-warning" role="status">
+<p class="font-medium">Custom domains are turned off for this workspace.</p>
+<p class="mt-1">Unfinished setup is paused. Ask an installation administrator to turn custom domains on to continue through fresh DNS, ownership, HTTPS and revision checks.</p>
+</div>{% elif not page.workspace_allowed %}<div class="ui-alert mt-4 bg-info-soft text-info" role="status">
+<p class="font-medium">Custom domains are turned off for this workspace.</p>
+<p class="mt-1">This connected address keeps serving, renewing and undergoing ordinary security checks. You can still disconnect or remove it.</p>
+</div>{% endif %}
+
+<div class="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+<div class="grid min-w-0 gap-4">
+{% if page.is_connected %}
+<section class="ui-card p-5 sm:p-6" aria-labelledby="connected-heading">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="min-w-0">
+<h2 id="connected-heading" class="home-subheading wrap-anywhere">{{ page.primary }}</h2>
+<p class="mt-1 text-sm text-success">Secure (HTTPS)</p>
+</div>
+{% if live %}
+<div class="flex flex-wrap gap-2">
+<button type="button" data-copy-target="custom-address" class="ui-btn ui-btn-secondary">Copy link</button>
+<a href="{{ page.custom_url }}" class="ui-btn">Open site ↗</a>
+</div>
+{% endif %}
+</div>
+<dl class="mt-5 divide-y divide-line rounded-control bg-surface-2 px-4 text-sm">
+<div class="grid gap-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+<dt class="text-muted">Your address</dt><dd class="wrap-anywhere font-code">{% if live %}<a id="custom-address" href="{{ page.custom_url }}" tabindex="0" class="underline underline-offset-4">{{ page.custom_url }}</a>{% else %}{{ page.primary }}{% endif %}</dd>
+</div>
+<div class="grid gap-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+<dt class="text-muted">Easley address</dt><dd class="wrap-anywhere font-code"><a href="{{ page.native_url }}" class="underline underline-offset-4">{{ page.native_url }}</a></dd>
+</div>
+<div class="grid gap-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+<dt class="text-muted">Who can open it</dt><dd>{{ page.app.access_label }}{% if page.app.created_by_me %} <a href="/dashboard/" class="underline underline-offset-4">Manage access in the dashboard</a>{% endif %}</dd>
+</div>
+</dl>
+<p id="custom-address-feedback" class="ui-hint empty:mt-0" role="status"></p>
+</section>
+{% if live and page.primary == 'www.' ~ page.dns_zone and page.dns_provider == 'godaddy' %}
+<details class="ui-card group px-5 sm:px-6">
+<summary class="preview-question">Also send {{ page.dns_zone }} here</summary>
+<p class="pb-4 text-sm text-inksoft">If the domain was registered at GoDaddy and your root address is unused, <a href="https://www.godaddy.com/help/forward-my-godaddy-domain-12123" class="underline underline-offset-4">follow GoDaddy’s forwarding steps</a> and set the destination to {{ page.custom_url }}. Forwarding changes the root address’s website records.</p>
+</details>
+{% endif %}
+{% elif terminal %}
+<div class="ui-card p-5 sm:p-6">
+{% if page.hostname_claimed %}
+<p class="font-medium">This address already has an Easley registration.</p>
+<p class="mt-2 text-sm text-inksoft">Remove this setup to choose another address, or ask the Easley operator for this installation if this address is yours.</p>
+{% elif page.setup_expired %}
+<p class="font-medium">The ownership record expired.</p>
+<p class="mt-2 text-sm text-inksoft">Start again to get a new record for this address.</p>
+<a href="/apps/{{ page.app.id }}/domains/add" class="ui-btn ui-btn-secondary mt-4">Start again</a>
+{% else %}
+<p class="text-inksoft">You can leave this page and check the domain list later.</p>
+<a href="/workspace/domains" class="ui-btn ui-btn-secondary mt-4">Back to domains</a>
+{% endif %}
+</div>
+{% elif switch and not root_at_godaddy %}
+<section class="ui-card p-5 sm:p-6" aria-labelledby="switch-title">
+<div class="grid gap-3 sm:grid-cols-2">
+<div class="rounded-control border border-dashed border-line-strong bg-surface-2 p-4">
+<p class="text-xs font-semibold uppercase tracking-wide text-muted">Now</p>
+<p class="mt-2 font-medium">Your current website</p>
+{% if page.previous_cname %}<p class="mt-1 wrap-anywhere font-code text-xs text-inksoft">{{ page.previous_cname }}</p>{% endif %}
+</div>
+<div class="rounded-control bg-success-soft p-4">
+<p class="text-xs font-semibold uppercase tracking-wide text-success">After you switch</p>
+<p class="mt-2 font-medium">{{ page.app.name }}</p>
+<p class="mt-1 text-sm text-inksoft">On Easley</p>
+</div>
+</div>
+<p class="mt-4 text-sm text-success">Ownership verified · HTTPS ready</p>
+<h2 id="switch-title" class="home-subheading mt-6">Switch at {{ provider }}</h2>
+<p class="mt-2 text-sm text-inksoft">Confirm to see the routing record. Nothing changes until you edit the record yourself. Save the current website records so you can put them back if needed.</p>
+{% if page.can_request_connection %}
+{% call domain_form(page, 'connect') %}
+<label class="mt-4 flex items-start gap-3 rounded-control bg-surface-2 p-3 text-sm">
+<input type="checkbox" name="confirm" value="switch" required class="ui-checkbox shrink-0">
+<span>I understand that visitors to {{ page.primary }} will see {{ page.app.name }} after I change DNS.</span>
+</label>
+<div class="mt-4 flex flex-wrap gap-2">
+<button type="submit" class="ui-btn">Show the routing record</button>
+<a href="/dashboard/" class="ui-btn ui-btn-secondary">Keep my current website</a>
+</div>
+{% endcall %}
+{% elif page.app_unavailable %}
+<p class="mt-3 text-sm text-warning">Start or deploy the app before switching website traffic.</p>
+{% endif %}
+</section>
+{% else %}
+<section class="ui-card p-5 sm:p-6" aria-labelledby="records-title">
+<h2 id="records-title" class="home-subheading">Update your DNS records</h2>
+{% if root_at_godaddy %}
+<p class="ui-alert mt-4 bg-warning-soft text-warning">GoDaddy DNS cannot route this root address directly to Easley. Remove this setup and use www.{{ page.primary }} or use a DNS provider with root-domain routing support.</p>
+{% elif records %}
+<ol class="mt-4 list-decimal space-y-5 pl-5 marker:font-semibold">
+<li>
+<h3 class="font-semibold">Open DNS for {{ page.dns_zone }}</h3>
+<p class="mt-1 text-sm text-inksoft">{{ page.provider_edit_where }}</p>
+{% if page.dns_help_url %}<a href="{{ page.dns_help_url }}" class="ui-btn ui-btn-secondary mt-3">Open {{ provider }} ↗</a>{% endif %}
+</li>
+<li>
+<h3 class="font-semibold">Copy the records</h3>
+<p class="mt-1 text-sm text-inksoft">Enter the type, name and value. Leave TTL at the default. If your editor asks for the complete name, append .{{ page.dns_zone }} to the relative name, or use {{ page.dns_zone }} for @.</p>
+{{ record_table(records, 'setup') }}
+{% if page.https_records %}<p class="mt-3 text-sm text-inksoft">If a TXT name repeats, add each value separately and keep those records for HTTPS renewal.</p>{% endif %}
+{% if page.routing_records %}
+<p class="ui-alert mt-3 bg-info-soft text-info">{% if page.routing_state == 'empty' %}If you find an existing website record for {{ page.primary }}, stop and check what it serves before changing it.{% else %}Save the old values and replace only the conflicting website records for {{ page.primary }}.{% endif %} Leave email and unrelated records in place.{% if page.dns_provider == 'cloudflare' %} Set the routing record to DNS only.{% elif page.routing_uses_alias %} Leave the Host field blank for the ALIAS record.{% endif %}</p>
+{% if page.primary == page.dns_zone and page.dns_provider in ('other', 'unsure') %}<p class="mt-2 text-sm text-inksoft">{{ page.routing_hint }} Use a subdomain if your provider cannot route the root.</p>{% endif %}
+{% endif %}
+</li>
+<li><h3 class="font-semibold">Save, then come back here</h3><p class="mt-1 text-sm text-inksoft">DNS changes may take time to show up. Easley keeps checking after you leave.</p></li>
+</ol>
+{% elif not page.can_set_dns_provider %}
+<p class="mt-2 text-sm text-inksoft">Ask the person who set up this address to update the DNS records.</p>
+{% elif page.can_prepare_now %}
+<p class="mt-2 text-sm text-inksoft">Ownership is verified. Prepare HTTPS before you connect this address.</p>
+{% call domain_form(page, 'prepare') %}
+<input type="hidden" name="app_id" value="{{ page.app.id }}">
+<button type="submit" class="ui-btn mt-4">Prepare HTTPS</button>
+{% endcall %}
+{% elif page.can_request_connection %}
+<p class="mt-2 text-sm text-inksoft">Show the record you need to point {{ page.primary }} to Easley.</p>
+{% call domain_form(page, 'connect') %}
+<button type="submit" name="confirm" value="switch" class="ui-btn mt-4">Show the routing record</button>
+{% endcall %}
+{% elif not page.provisioning_available %}
+<p class="mt-2 text-sm text-inksoft">Easley’s shared domain setup is unavailable. Contact your Easley operator before changing website records.</p>
+{% elif page.app_unavailable and page.https.passed %}
+<p class="mt-2 text-sm text-inksoft">HTTPS is ready. Start or deploy the app to continue.</p>
+{% else %}
+<p class="mt-2 text-sm text-inksoft">Easley is preparing HTTPS. Any additional records you need to add will appear here.</p>
+{% endif %}
+</section>
+{% endif %}
+
+{% if page.disconnect_confirm or page.remove_confirm %}
+{% set action = 'disconnect' if page.disconnect_confirm else 'remove' %}
+<section class="ui-card border-danger p-5 sm:p-6">
+<h2 class="home-subheading">Confirm {{ 'disconnection' if action == 'disconnect' else 'removal' }}</h2>
+<p class="mt-2 text-sm text-inksoft">Easley will stop serving this app at {{ page.primary }}. The app keeps its Easley address. Update your DNS records if you want this address to point elsewhere.</p>
+{% call domain_form(page, action) %}
+<div class="mt-4 flex flex-wrap gap-2">
+<button type="submit" name="confirm" value="{{ action }}" class="ui-btn ui-btn-danger">{{ 'Disconnect domain' if action == 'disconnect' else 'Remove domain' }}</button>
+<a href="{{ page.href }}" class="ui-btn ui-btn-secondary">Cancel</a>
+</div>
+{% endcall %}
+</section>
+{% elif page.can_remove or page.can_disconnect %}
+<section class="ui-card flex flex-wrap items-start justify-between gap-3 p-5 sm:p-6">
+<div class="min-w-0 flex-1 basis-48">
+<h2 class="home-subheading">{{ 'Disconnect' if page.is_connected else 'Manage' }} {{ page.primary }}</h2>
+<p class="mt-2 text-sm text-inksoft">{% if page.is_connected %}The app stays at its Easley address. Disconnecting keeps the domain registered in this workspace.{% else %}Remove this setup if you no longer need this address. Easley does not edit your DNS.{% endif %}</p>
+</div>
+{% if page.can_disconnect %}
+{% call domain_form(page, 'disconnect') %}<button type="submit" class="ui-btn ui-btn-secondary text-danger">{{ 'Disconnect domain' if page.is_connected else 'Cancel connection' }}</button>{% endcall %}
+{% endif %}
+{% if page.can_remove and not page.is_connected %}
+{% call domain_form(page, 'remove') %}<button type="submit" class="ui-btn ui-btn-secondary text-danger">Remove domain</button>{% endcall %}
+{% endif %}
+</section>
+{% endif %}
+</div>
+
+<aside class="grid min-w-0 gap-4" aria-label="Domain status and help">
+<section class="ui-card p-5">
+<h2 class="home-subheading">{% if page.is_connected %}After setup{% else %}Status{% endif %}</h2>
+{% if page.is_connected %}
+<p class="mt-2 text-sm text-inksoft">Easley checks the connection and manages HTTPS renewal. Keep your DNS records in place.</p>
+{% elif not terminal %}
+<p class="ui-pill mt-3">{% if page.is_draft %}Waiting for ownership record{% elif switch %}Ready to switch{% else %}{{ page.status_label }}{% endif %}</p>
+<p class="mt-2 text-xs text-muted empty:mt-0" data-domain-last-check>{% if page.checked %}Last checked {{ page.checked }}{% endif %}</p>
+<ul class="mt-3 space-y-2 text-sm text-inksoft">
+<li>{% if page.ownership.passed %}✓ Ownership verified{% else %}○ Verify ownership{% endif %}</li>
+<li>{% if page.https.passed %}✓ HTTPS ready{% else %}○ Set up HTTPS{% endif %}</li>
+<li>○ Go live</li>
+</ul>
+{% if page.can_verify_now %}
+{% call domain_form(page, 'check-ownership') %}<button type="submit" class="ui-btn mt-4 w-full">Check now</button>{% endcall %}
+{% elif page.can_check and not switch and not page.is_draft %}
+{% call domain_form(page, 'check-connection') %}<button type="submit" class="ui-btn mt-4 w-full">Check now</button>{% endcall %}
+{% endif %}
+<p class="mt-4 text-sm text-inksoft" data-domain-progress-message role="status">You can close this page. Easley will keep checking and email the app creator once the address is live.</p>
+{% else %}
+<p class="mt-2 text-sm text-inksoft">{{ page.status_label }}</p>
+{% endif %}
+</section>
+
+{% if page.can_set_dns_provider and not terminal and not page.is_connected %}
+<details class="ui-card group px-5">
+<summary class="preview-question">Change DNS provider</summary>
+{% call domain_form(page, 'dns-provider') %}
+<label for="dns-provider" class="ui-label">Where do you edit DNS?</label>
+{% call select_field() %}
+<select id="dns-provider" name="dns_provider" class="ui-field">
+{% for key, label in page.provider_labels.items() %}<option value="{{ key }}"{% if key == page.dns_provider %} selected{% endif %}>{{ label }}</option>{% endfor %}
+</select>
+{% endcall %}
+<button type="submit" class="ui-btn ui-btn-secondary my-4">Update guidance</button>
+{% endcall %}
+</details>
+{% endif %}
+{% if records and not terminal and not page.is_connected and not root_at_godaddy %}
+<section class="ui-card p-5">
+<h2 class="home-subheading">Someone else manages DNS?</h2>
+<p class="mt-2 text-sm text-inksoft">Copy these steps and send them to the person who edits your DNS records.</p>
+<details class="group mt-2">
+<summary class="preview-question text-sm">Copy instructions</summary>
+<label for="dns-instructions" class="sr-only">DNS instructions</label>
+<textarea id="dns-instructions" readonly class="ui-field font-code text-xs">{{ page.instructions_text }}</textarea>
+<button type="button" data-copy-target="dns-instructions" class="ui-btn ui-btn-secondary mt-3">Copy instructions</button>
+<p id="dns-instructions-feedback" class="ui-hint empty:mt-0" role="status"></p>
+</details>
+</section>
+{% endif %}
+</aside>
+</div>
+</section>
+{% include "partials/copy_script.html" %}
+{% if page.auto_progress and not terminal %}<script src="{{ chrome.asset_base_url }}/static/domain-progress.js?v={{ asset_version }}" defer></script>{% endif %}
+{% endblock %}

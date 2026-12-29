@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "partials/workspace_header.html" import workspace_header with context %}
+{% set landing_fonts = true %}
+{% block content %}
+<section aria-labelledby="history-title">
+{% call workspace_header('History') %}
+<div class="flex flex-wrap items-end justify-between gap-4">
+<div class="min-w-0">
+<h1 id="history-title" class="workspace-title">{{ page.name }} history</h1>
+<p class="mt-3 text-sm leading-relaxed">See who changed this app's source and when. Restoring an earlier version copies its files into a new revision; it never rewrites the history below.</p>
+</div>
+{% if page.available %}<a href="{{ page.app_url }}" class="ui-btn ui-btn-secondary shrink-0 focus-visible:outline-accent-ink">Open app ↗</a>{% endif %}
+</div>
+{% endcall %}
+{% if page.message %}<div class="ui-alert mt-5 bg-info-soft font-medium text-info" role="status" aria-live="polite">{{ page.message }}</div>{% endif %}
+
+<div class="mt-6 grid gap-4 sm:grid-cols-2">
+<div class="ui-card p-5 sm:p-6">
+<p class="text-sm text-muted">Current source</p>
+{% if page.source_version > 0 %}<p class="home-subheading mt-2">Version {{ page.source_version }}</p><p class="mt-1 text-sm leading-relaxed marketing-secondary">The latest accepted source. New deployments build from this version.</p>{% else %}<p class="home-subheading mt-2">No source yet</p><p class="mt-1 text-sm leading-relaxed marketing-secondary">Ask your AI Agent to submit this app's first source.</p>{% endif %}
+</div>
+<div class="ui-card p-5 sm:p-6">
+<p class="text-sm text-muted">Live version</p>
+{% if page.available %}<p class="home-subheading mt-2">Version {{ page.active_version }}</p><p class="mt-1 text-sm leading-relaxed marketing-secondary">The verified release serving this app. It can trail the current source while a change builds or after a failed deployment.</p>{% else %}<p class="home-subheading mt-2">Not serving</p><p class="mt-1 text-sm leading-relaxed marketing-secondary">No verified release is live right now. Accepted source remains saved.{% if page.active_version > 0 %} The last verified release was version {{ page.active_version }}.{% endif %}</p>{% endif %}
+</div>
+</div>
+
+<section aria-labelledby="team-editing-title" class="ui-card mt-6 p-5 sm:p-6">
+<h2 id="team-editing-title" class="home-subheading">Team editing</h2>
+{% if page.team_editing %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">Team editing is on. Current workspace members can read this app's source and history, submit source changes, and restore earlier versions with their own identity. Everyone still shares one app and one source history.</p>
+{% else %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">Team editing is off. Only the app's creator can change its source or restore an earlier version. Other workspace members can still open the app according to its visibility.</p>
+{% endif %}
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">Turning this on lets workspace members change code that can access this app's saved data and runtime credentials. Source changes can also change what the app does for everyone who uses it.</p>
+{% if page.can_change_team_editing %}
+{% if page.busy %}<p class="mt-3 text-sm font-medium leading-relaxed text-warning" role="status">Wait for the current action on this app to finish before changing team editing.</p>{% endif %}
+<form method="post" action="/apps/{{ page.app_id }}/team-editing" class="mt-4 flex flex-wrap items-center gap-3">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="control_revision" value="{{ page.control_revision }}">
+{% if page.team_editing %}<input type="hidden" name="enabled" value="false">
+<button type="submit" class="ui-btn ui-btn-secondary"{% if page.busy %} disabled aria-disabled="true"{% endif %}>Turn off team editing</button>
+{% else %}<input type="hidden" name="enabled" value="true">
+<button type="submit" class="ui-btn"{% if page.busy %} disabled aria-disabled="true"{% endif %}>Allow team editing</button>
+{% endif %}
+</form>
+{% endif %}
+</section>
+
+{% if page.restore %}
+<section aria-labelledby="restore-title" class="mt-6 rounded-card border border-danger bg-danger-soft p-5 text-danger shadow-card sm:p-6">
+<h2 id="restore-title" class="home-subheading">Restore version {{ page.restore.version }}?</h2>
+<p class="mt-3 text-sm leading-relaxed">Easley copies the complete source tree from version {{ page.restore.version }} into a new revision. This replaces every later source edit in the app's current source. Earlier revisions stay in history, and you can restore another retained version later.</p>
+<p class="mt-2 text-sm leading-relaxed">This restores source files only. It does not restore saved data, runtime secrets or credentials, sent email, external records, or any other effect the app produced. It also does not change who can access the app. Older source may not work with a database schema changed by a newer version.</p>
+<p class="mt-2 text-sm leading-relaxed">If the app is running, Easley builds and checks the restored source before making it live. A stopped app stays stopped after the restore.</p>
+<form method="post" action="/apps/{{ page.app_id }}/restore" class="mt-4 flex flex-wrap items-center gap-3" data-lifecycle-form>
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="version" value="{{ page.restore.version }}">
+<input type="hidden" name="base_version" value="{{ page.restore.base_version }}">
+<input type="hidden" name="request_id" value="{{ page.restore.request_id }}">
+<input type="hidden" name="request_created_at" value="{{ page.restore.request_created }}">
+<button type="submit" class="ui-btn ui-btn-danger">Restore as a new revision</button>
+<a href="/apps/{{ page.app_id }}/history" class="ui-btn ui-btn-secondary">Cancel</a>
+</form>
+</section>
+{% endif %}
+
+<div class="mt-8 flex flex-wrap items-end justify-between gap-3">
+<h2 class="home-subheading">Source revisions</h2>
+<span class="text-sm text-muted">Newest first</span>
+</div>
+{% if page.empty %}
+<div class="ui-card mt-4 border-dashed p-6">
+<p class="text-lg leading-relaxed text-inksoft">No source revisions yet. Accepted source appears here after this app's first successful submission.</p>
+</div>
+{% else %}
+<div class="ui-card mt-4 overflow-x-auto">
+<table class="w-full min-w-[52rem] border-collapse text-left text-sm">
+<thead class="border-b border-line bg-surface-2 text-sm text-inksoft">
+<tr>
+<th scope="col" class="px-4 py-3 font-medium">Version</th>
+<th scope="col" class="px-4 py-3 font-medium">Author</th>
+<th scope="col" class="px-4 py-3 font-medium">Time</th>
+<th scope="col" class="px-4 py-3 font-medium">Summary</th>
+<th scope="col" class="px-4 py-3 font-medium">Status</th>
+<th scope="col" class="px-4 py-3 font-medium"><span class="sr-only">Actions</span></th>
+</tr>
+</thead>
+<tbody class="divide-y divide-line">
+{% for revision in page.revisions %}
+<tr class="align-top transition-colors hover:bg-surface-2">
+<td class="whitespace-nowrap px-4 py-4">
+<span class="font-display text-[1.05rem] font-semibold text-ink">v{{ revision.version }}</span>
+{% if revision.short_commit %}<span class="mt-1 block font-code text-xs text-muted">{{ revision.short_commit }}</span>{% endif %}
+</td>
+<td class="break-all px-4 py-4 text-ink">{{ revision.author_email }}</td>
+<td class="whitespace-nowrap px-4 py-4 font-code text-xs text-muted"><time datetime="{{ revision.created_iso }}">{{ revision.created }}</time></td>
+<td class="px-4 py-4">
+<p class="text-ink">{% if revision.summary %}{{ revision.summary }}{% else %}No summary{% endif %}</p>
+{% if revision.restored %}<p class="mt-1 text-xs leading-relaxed text-inksoft">Restored from v{{ revision.restored_from_version }}</p>{% endif %}
+</td>
+<td class="px-4 py-4">
+<div class="flex flex-wrap gap-1.5">
+{% if revision.is_current %}<span class="inline-flex items-center rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-ink">Current source</span>{% endif %}
+{% if revision.is_active %}<span class="inline-flex items-center rounded-full bg-success-soft px-2.5 py-1 text-xs font-semibold text-success">Live</span>{% endif %}
+{% if not revision.is_current and not revision.is_active %}<span class="text-xs text-muted">Earlier</span>{% endif %}
+</div>
+</td>
+<td class="whitespace-nowrap px-4 py-4 text-right">
+{% if page.can_edit and not page.busy %}{% if not revision.is_current %}<a href="/apps/{{ page.app_id }}/history?restore={{ revision.version }}" class="font-body text-sm font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink">Restore</a>{% endif %}{% endif %}
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if page.older_url %}<div class="mt-4"><a href="{{ page.older_url }}" class="ui-btn ui-btn-secondary">Older revisions</a></div>{% endif %}
+{% endif %}
+<p class="mt-5 text-sm leading-relaxed text-muted">Accepted source stays in this history even if its build fails. Build results are recorded separately in the app's operations.</p>
+</section>
+{% endblock %}

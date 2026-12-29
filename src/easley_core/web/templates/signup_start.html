@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set landing_fonts = true %}
+{% block content %}
+<div class="grid lg:grid-cols-4">
+<section class="min-w-0 lg:col-span-2 lg:col-start-2" aria-labelledby="signup-start-title">
+<h1 id="signup-start-title" class="font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">Create your Easley workspace</h1>
+<p class="mt-3 text-lg marketing-secondary">Start with your email. We’ll send a link and a six-digit code so you can verify the address.</p>
+<p class="mt-2 text-sm marketing-secondary">You can use your own name for the workspace after verification. Your Free plan continues after the beta.</p>
+{% if page.error %}<p class="ui-alert mt-5 bg-danger-soft text-danger" role="alert">{{ page.error }}</p>{% endif %}
+{% if page.notice %}<p class="ui-alert mt-5 bg-info-soft text-info">{{ page.notice }}</p>{% endif %}
+<div class="mt-6 rounded-dialog bg-accent p-4 text-accent-ink shadow-card selection:bg-btn selection:text-btn-ink sm:p-6">
+<form method="post" action="/signup">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="return_to" value="{{ page.return_to }}">
+<label for="signup-email" class="ui-label text-accent-ink">Email</label>
+<input id="signup-email" type="email" name="email" value="{{ page.email }}" autocomplete="email" maxlength="254" required autofocus class="ui-field focus-visible:outline-accent-ink">
+<div class="ui-form-actions border-accent-ink/20"><button type="submit" class="ui-btn focus-visible:outline-accent-ink">Email me a signup link</button></div>
+</form>
+</div>
+<p class="mt-6 text-sm marketing-secondary">Already have an account? <a href="{{ page.sign_in_url }}" class="font-semibold text-ink underline underline-offset-4">Sign in</a>.</p>
+</section>
+</div>
+{% endblock %}

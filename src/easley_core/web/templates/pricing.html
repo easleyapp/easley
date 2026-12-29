@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="preview-shell pt-[clamp(3.5rem,7.5vw,6rem)] text-center" aria-labelledby="pricing-title">
+  <h1 id="pricing-title" class="marketing-title">Start <span class="marketing-highlight">free</span>.</h1>
+  <p class="mt-6 text-lg leading-relaxed marketing-secondary">Build and host apps in your own workspace. Free during and after the beta.</p>
+  <div class="mt-7 flex flex-wrap justify-center gap-3">
+    {% include "partials/marketing_start.html" %}
+    <a href="#plans" class="preview-button border-line bg-surface text-ink shadow-card">Compare plans <span aria-hidden="true">↓</span></a>
+  </div>
+</section>
+
+<section class="preview-shell home-section" aria-labelledby="plans">
+  <h2 id="plans" class="home-heading">Plans at a glance</h2>
+  {% include "partials/marketing_plan_cards.html" %}
+</section>
+
+<section class="home-section bg-home-charcoal text-home-cream" aria-labelledby="free-title">
+  <div class="preview-shell">
+    <h2 id="free-title" class="home-heading">What’s included in Free</h2>
+    <div class="mt-9 grid gap-4 sm:grid-cols-2">
+      {% for title, copy in [
+        ('Shared app allowance', 'The workspace shares its app allowance. Stopped apps keep their source and data and still count toward the limit.'),
+        ('Workspace members', 'The owner counts toward the limit. Pending invitations reserve a place until they are accepted, cancelled or expire.'),
+        ('Hosting from Easley', 'Each app gets a web address, persistent storage and workspace access controls. Your AI assistant’s subscription is billed separately.'),
+        ('Workspace audit log', 'Workspace owners and installation administrators can view and export the past 14 days of audit events.'),
+        ('Limits on self-hosted installations', 'Self-hosted operators can set app and member limits for their installation.')
+      ] %}
+      <article class="home-panel">
+        <h3 class="home-subheading">{{ title }}</h3>
+        <p class="mt-2 marketing-secondary">{{ copy }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="preview-shell home-section" aria-labelledby="faq">
+  <h2 id="faq" class="home-heading">Billing questions</h2>
+  <div class="mt-8 grid md:grid-cols-[1fr_5fr_1fr]">
+    <div class="marketing-faq-answers md:col-start-2">
+      {% for question, answer in [
+        ('Can I buy a paid plan now?', 'No. Only Free is available today. Team and Enterprise are coming soon.'),
+        ('What happens after the beta?', 'You can keep using Free. Moving to a paid plan will require a separate, explicit agreement.'),
+        ('Do stopped apps count toward the app allowance?', 'Yes. Delete an app to free a place.'),
+        ('Does an invitation use a member place before it is accepted?', 'Yes. If the invitation expires, is revoked or is cancelled, that place becomes available again.'),
+        ('Is there a service-level agreement?', 'No. Easley is experimental beta software and does not include an SLA.')
+      ] %}
+      <details class="group"><summary class="preview-question py-4">{{ question }}</summary><p>{{ answer }}</p></details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% include "partials/product_cta.html" %}
+{% endblock %}

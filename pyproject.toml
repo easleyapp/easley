@@ -1,0 +1,45 @@
+[project]
+name = "easley-core"
+version = "0.1.0"
+description = "Easley hosting platform"
+readme = "README.md"
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "argon2-cffi>=25,<27",
+    "fastapi>=0.120,<1",
+    "httpx>=0.28,<1",
+    "jinja2>=3.1,<4",
+    "mcp>=1.26,<2",
+    "publicsuffixlist>=1,<2",
+    "sqlalchemy>=2.0,<2.1",
+    "uvicorn>=0.38,<1",
+]
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+
+[project.scripts]
+easley = "easley_core.operator:main"
+
+[build-system]
+requires = ["uv_build==0.8.23"]
+build-backend = "build_backend"
+backend-path = ["."]
+
+[tool.uv.build-backend]
+source-include = ["build_backend.py", "blocks/customers/**"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18,<3",
+    "pytest>=9.0,<10",
+]
+
+[tool.uv.workspace]
+members = ["cli"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "cli/tests"]
+addopts = "--strict-markers"
+markers = [
+    "p3: provider execution, source and lifecycle",
+]

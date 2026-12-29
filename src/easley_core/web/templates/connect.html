@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "partials/workspace_header.html" import workspace_header with context %}
+{% set landing_fonts = true %}
+{% set tool_names = {'claude': 'Claude', 'chatgpt': 'ChatGPT', 'claude-code': 'Claude Code', 'codex': 'Codex', 'others': 'Other tools'} %}
+{% block content %}
+<section aria-labelledby="connect-title">
+{% call workspace_header('Setup Guide') %}
+<h1 id="connect-title" class="workspace-title">Connect your AI to Easley.</h1>
+<p class="mt-3 text-sm leading-relaxed">Connect your AI tool, then ask it to build or update an app in your workspace.</p>
+{% endcall %}
+{% if not chrome.account_email %}<p class="mt-2 text-inksoft">{% if page.signup_enabled %}New to Easley? <a href="/signup" class="font-medium text-ink underline underline-offset-4">Create a free workspace</a> first. If a teammate invited you, use their invitation instead.{% else %}New to Easley? Open your invitation link, or <a href="/login" class="font-medium text-ink underline underline-offset-4">sign in</a> if you already have an account.{% endif %}</p>{% endif %}
+
+<section class="ui-card mt-8 p-5 sm:p-6" aria-labelledby="connect-tool-title">
+<h2 id="connect-tool-title" class="font-display text-2xl font-medium">Which tool are you using?</h2>
+<nav aria-labelledby="connect-tool-title" class="mt-4 flex flex-wrap gap-2">
+{% for key, name in tool_names.items() %}
+<a href="/connect?tool={{ key }}#connect-instructions-title" class="ui-btn{% if page.tool != key %} ui-btn-secondary{% endif %}"{% if page.tool == key %} aria-current="page"{% endif %}>{{ name }}</a>
+{% endfor %}
+</nav>
+</section>
+
+{% if page.tool %}
+<section class="mt-8" aria-labelledby="connect-instructions-title">
+<h2 id="connect-instructions-title" class="font-display text-3xl font-medium">{{ tool_names[page.tool] }} setup</h2>
+{% if page.tool == 'claude' %}
+<p class="mt-2 text-inksoft">Claude Free includes one custom connector. On Team or Enterprise, ask your workspace owner to add Easley if it isn’t already available.</p>
+{% elif page.tool == 'chatgpt' %}
+<p class="mt-2 text-inksoft">Use ChatGPT on the web. OpenAI lists full custom MCP support for Business, Enterprise and Edu. On Business, an admin or owner adds Easley; on Enterprise or Edu, an authorized member can also set it up. If Easley is already installed, skip to step 2.</p>
+{% endif %}
+<ol class="mt-4 grid gap-4">
+<li class="ui-card flex min-w-0 flex-col p-5 sm:p-6">
+<h3 class="font-display text-[22px] font-semibold leading-tight">1. Add Easley to your AI tool</h3>
+<label for="connect-mcp-url" class="ui-label mt-4">Easley’s MCP server URL</label>
+<div class="flex min-w-0 gap-2">
+<input id="connect-mcp-url" class="ui-field font-code text-[13px]" type="text" value="{{ page.mcp_url }}" readonly>
+<button type="button" data-copy-target="connect-mcp-url" class="ui-btn ui-btn-secondary shrink-0">Copy URL</button>
+</div>
+<p id="connect-mcp-url-feedback" class="ui-hint empty:mt-0" role="status"></p>
+{% if page.tool == 'claude' %}
+<ol class="mb-4 mt-3 list-decimal space-y-2 pl-5 text-inksoft">
+<li>Copy the URL above. Open <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer" class="font-medium text-ink underline underline-offset-4">Claude’s Connectors (new tab)</a>. If Easley is listed, select <strong>Connect</strong> and go to step 2.</li>
+<li>Select <strong>+ Add → Add custom connector</strong>. Paste the URL and select <strong>Continue</strong>. For a managed workspace, an owner can do this in <a href="https://claude.ai/admin-settings/connectors" class="underline underline-offset-4" target="_blank" rel="noreferrer">Organization settings → Connectors</a> under <strong>Add → Custom → Web</strong>.</li>
+<li>Use the name <strong>Easley</strong> and the sign-in method <strong>OAuth</strong>. If asked how to register, choose <strong>Automatic registration (DCR)</strong>. Select <strong>Add</strong>, then <strong>Connect</strong>. Each teammate signs in with their own Easley account.</li>
+</ol>
+<a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" rel="noreferrer" class="mb-4 font-medium text-ink underline underline-offset-4">Claude’s connector guide</a>
+{% elif page.tool == 'chatgpt' %}
+<ol class="mb-4 mt-3 list-decimal space-y-2 pl-5 text-inksoft">
+<li>Copy the URL above. Open <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer" class="font-medium text-ink underline underline-offset-4">ChatGPT Plugins (new tab)</a>. Select <strong>+ → Add custom MCP server</strong>.</li>
+<li>Name it <strong>Easley</strong>. Under <strong>Connection</strong>, paste the URL and choose <strong>OAuth</strong>. Leave optional client ID and secret fields empty.</li>
+<li>Review the warning. If you agree, select <strong>I understand and want to continue → Create as a plugin</strong>. Sign in to Easley when prompted, review the discovered tools and install the plugin.</li>
+</ol>
+<p class="mb-4 text-sm text-inksoft">If your settings show <strong>Apps</strong> instead of Plugins, choose <strong>Settings → Apps → Create</strong>, enter the same URL and OAuth settings, then select <strong>Scan Tools → Create</strong>. If neither option is available, ask your ChatGPT workspace admin or <a href="/connect?tool=claude" class="underline underline-offset-4">use Claude</a>.</p>
+<a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" rel="noreferrer" class="mb-4 font-medium text-ink underline underline-offset-4">ChatGPT’s MCP setup guide</a>
+{% elif page.tool == 'claude-code' %}
+<p class="mb-3 mt-3 text-inksoft">Run this in your terminal, then open Claude Code and use /mcp to select Easley and authenticate in your browser.</p>
+<label for="connect-command" class="ui-label">Setup command</label>
+<textarea id="connect-command" rows="3" readonly class="ui-field mb-3 font-code text-[13px]">claude mcp add --transport http easley "{{ page.mcp_url }}"</textarea>
+<button type="button" data-copy-target="connect-command" class="ui-btn ui-btn-secondary mb-2 self-start">Copy command</button>
+<p id="connect-command-feedback" class="mb-3 min-h-5 text-inksoft" role="status" aria-live="polite"></p>
+<a href="https://code.claude.com/docs/en/mcp-quickstart" rel="noreferrer" class="mb-4 font-medium text-ink underline underline-offset-4">Claude Code’s MCP guide</a>
+{% elif page.tool == 'codex' %}
+<p class="mb-3 mt-3 text-inksoft">In the desktop app’s MCP server settings, add Easley as a Streamable HTTP server, paste the URL above, save and authenticate. For Codex CLI, run:</p>
+<label for="connect-command" class="ui-label">Setup commands</label>
+<textarea id="connect-command" rows="4" readonly class="ui-field mb-3 font-code text-[13px]">codex mcp add easley --url "{{ page.mcp_url }}"
+codex mcp login easley</textarea>
+<button type="button" data-copy-target="connect-command" class="ui-btn ui-btn-secondary mb-2 self-start">Copy commands</button>
+<p id="connect-command-feedback" class="mb-3 min-h-5 text-inksoft" role="status" aria-live="polite"></p>
+<p class="mb-4 text-inksoft">Finish sign-in in the browser, then start a new Codex session. Use /mcp to check that Easley is connected.</p>
+<a href="https://developers.openai.com/codex/mcp/" rel="noreferrer" class="mb-4 font-medium text-ink underline underline-offset-4">Codex’s MCP guide</a>
+{% else %}
+<p class="mb-4 mt-3 text-inksoft">In your AI client, add a custom connector or MCP server named <strong class="font-semibold text-ink">Easley</strong> and paste the server address. MCP-capable web, desktop and command-line clients use the same address.</p>
+<p class="mb-4 text-inksoft">Choose Streamable HTTP transport and OAuth authorization with PKCE. Your client should discover and register its own OAuth settings; no shared API key or client secret is needed.</p>
+{% endif %}
+<noscript><p class="mt-2 text-muted">JavaScript is off. Select the server address and copy it with your browser’s copy command.</p></noscript>
+</li>
+
+<li class="ui-card min-w-0 p-5 sm:p-6">
+<h3 class="font-display text-[22px] font-semibold leading-tight">2. Check the connection</h3>
+<p class="mt-2 text-inksoft">When Easley asks you to sign in, use the account for your workspace. Check the account and permissions on the approval screen before continuing.</p>
+{% if page.tool == 'claude' %}<p class="mt-2 text-inksoft">Return to Claude and start a chat. Select <strong>+ → Connectors</strong> and turn on <strong>Easley</strong> for that chat.</p>
+{% elif page.tool == 'chatgpt' %}<p class="mt-2 text-inksoft">In a new ChatGPT conversation, type <strong>@</strong> and select <strong>Easley</strong>. Select it again on later messages that need to use Easley.</p>
+{% endif %}
+<p class="mt-3 text-inksoft">Ask: <strong class="text-ink">“Use Easley to list the apps in my workspace.”</strong> Your AI should use Easley and return your apps or say the workspace has none.</p>
+</li>
+</ol>
+<h3 class="home-subheading mt-6">You’re all set.</h3>
+<div class="ui-card mt-3 p-5 sm:p-6">
+<p>You’re ready to build apps and run them on Easley. Tell your AI what you want to build and add “and run it on Easley” at the end of your prompt.</p>
+<a href="/dashboard/" class="ui-btn mt-4">Go to your dashboard</a>
+</div>
+</section>
+{% endif %}
+
+<details class="ui-card group mt-4 px-5 sm:px-6">
+<summary id="connect-trouble-title" class="preview-question py-4 font-display text-[22px] leading-tight">Trouble connecting?</summary>
+<ul class="grid list-disc gap-3 pl-5 text-inksoft">
+<li>Custom connectors and MCP servers may be limited by your AI account or plan. On a managed team account, an organization owner may need to allow Easley first.</li>
+<li><strong class="font-semibold text-ink">This workspace has not signed up yet:</strong> {% if page.signup_enabled %}<a href="/signup" class="underline underline-offset-4">create a personal Free workspace</a>, or {% endif %}use the invitation for the workspace you want to join. Creating your own workspace does not grant access to another workspace's private apps.</li>
+<li><strong class="font-semibold text-ink">Wrong account:</strong> use <strong class="font-semibold text-ink">I don't recognize this account</strong> on the approval screen, then reconnect with the right account.</li>
+<li><strong class="font-semibold text-ink">Previously connected?</strong> Find Easley in your tool’s settings and reconnect. If you removed it, add it again using the same URL.</li>
+<li><strong class="font-semibold text-ink">Local client:</strong> register a loopback callback and try again if the approval window does not open. Check your client's connector or server settings if the steps look different.</li>
+</ul>
+<p class="mt-5 pb-5 text-inksoft">Still can't work it out? Ask your Easley operator for help with this installation.</p>
+</details>
+</section>
+{% if page.tool %}{% include "partials/copy_script.html" %}{% endif %}
+{% endblock %}

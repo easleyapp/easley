@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "workspace_app_limit_reached",
+    "message": "Your workspace allows up to 3 apps. Ask an Easley administrator to change the limit or have an app's creator delete an app to free a slot. Stopped apps still count.",
+    "retryable": false,
+    "request_id": "req_0123456789abcdef0123456789abcdef"
+  }
+}

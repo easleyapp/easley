@@ -1,0 +1,96 @@
+"""Shared workspace records for verified private apps.
+
+The package implements Customers records and their app-origin access check.
+Callers pass the authenticated member and app session authority.
+"""
+
+from .access import (
+    CustomDomainBinding,
+    WorkspaceAppSession,
+    check_workspace_record_member,
+    require_workspace_record_access,
+)
+from .api import BlockResponse, WorkspaceBlocks
+from .crm import (
+    CRM_STAGE_IN_PROGRESS,
+    CRM_STAGE_LOST,
+    CRM_STAGE_NEW,
+    CRM_STAGE_WON,
+    CRMDeal,
+    CRMDealChanges,
+    NewCRMDeal,
+    create_crm_deal,
+    crm_deal_by_id,
+    list_crm_deals,
+    patch_crm_deal,
+)
+from .directory import (
+    DIRECTORY_COMPANY,
+    DIRECTORY_PERSON,
+    DirectoryEntry,
+    DirectoryFields,
+    archive_directory_entry,
+    create_directory_entry,
+    directory_entry_by_id,
+    list_directory_contacts_by_company,
+    list_directory_entries,
+    update_directory_entry,
+)
+from .errors import (
+    BlockError,
+    ContactArchived,
+    DirectoryArchived,
+    DirectoryConflict,
+    DirectoryInput,
+    MethodNotAllowed,
+    NotFound,
+    CRMInput,
+    CRMRequest,
+    CRMRevision,
+    RevisionConflict,
+    RequestConflict,
+    WorkspaceRecordInput,
+)
+
+__all__ = [
+    "BlockError",
+    "BlockResponse",
+    "CRMDeal",
+    "CRMDealChanges",
+    "CRMInput",
+    "CRMRequest",
+    "CRMRevision",
+    "CRM_STAGE_IN_PROGRESS",
+    "CRM_STAGE_LOST",
+    "CRM_STAGE_NEW",
+    "CRM_STAGE_WON",
+    "ContactArchived",
+    "CustomDomainBinding",
+    "DIRECTORY_COMPANY",
+    "DIRECTORY_PERSON",
+    "DirectoryArchived",
+    "DirectoryConflict",
+    "DirectoryEntry",
+    "DirectoryFields",
+    "DirectoryInput",
+    "MethodNotAllowed",
+    "NewCRMDeal",
+    "NotFound",
+    "RequestConflict",
+    "RevisionConflict",
+    "WorkspaceAppSession",
+    "WorkspaceBlocks",
+    "WorkspaceRecordInput",
+    "archive_directory_entry",
+    "check_workspace_record_member",
+    "create_crm_deal",
+    "create_directory_entry",
+    "crm_deal_by_id",
+    "directory_entry_by_id",
+    "list_crm_deals",
+    "list_directory_contacts_by_company",
+    "list_directory_entries",
+    "patch_crm_deal",
+    "require_workspace_record_access",
+    "update_directory_entry",
+]

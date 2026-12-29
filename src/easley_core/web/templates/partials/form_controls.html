@@ -1,0 +1,82 @@
+{% macro select_field() %}
+<div class="grid grid-cols-1">
+{{ caller() }}
+<!-- Lucide chevron-down, derived from Feather.
+Copyright (c) 2013-present Cole Bemis
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Feather MIT license:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Lucide ISC license:
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+-->
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none col-start-1 row-start-1 mr-3 size-4 self-center justify-self-end text-inksoft"><path d="m6 9 6 6 6-6"/></svg>
+</div>
+{% endmacro %}
+
+{% macro checkbox() %}
+<span class="group grid size-5 shrink-0 grid-cols-1">
+{{ caller() }}
+<svg viewBox="0 0 14 14" fill="none" aria-hidden="true" class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-btn-ink group-has-disabled:opacity-60 forced-colors:hidden">
+<path d="M3 7.5 6 10.5 11 3.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="opacity-0 group-has-checked:opacity-100"/>
+</svg>
+</span>
+{% endmacro %}
+
+{% macro password_field(id) %}
+<div class="grid grid-cols-1">
+{{ caller() }}
+<button type="button" hidden data-password-toggle aria-controls="{{ id }}" class="col-start-1 row-start-1 mr-1.5 min-h-8 self-center justify-self-end rounded-lg px-2.5 text-sm font-medium text-ink hover:bg-canvas-2 focus-visible:outline-offset-2">Show</button>
+</div>
+{% endmacro %}
+
+{% macro code_field(id, error, auto_submit=false) %}
+<div data-code-field{% if auto_submit %} data-code-auto-submit{% endif %}>
+  <div data-code-fallback>
+    <label for="{{ id }}" class="ui-label">6-digit code</label>
+    <input id="{{ id }}" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required class="ui-field"{% if error %} aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}>
+  </div>
+  <template>
+    <fieldset class="min-w-0">
+      <legend class="ui-label">6-digit code</legend>
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        {% for digit in range(1, 7) %}
+        {% if digit == 4 %}<span aria-hidden="true" class="h-px w-2 shrink-0 bg-subtle"></span>{% endif %}
+        <input type="text" inputmode="numeric" pattern="[0-9]" required aria-label="Digit {{ digit }} of 6"
+          {% if loop.first %}autocomplete="one-time-code"{% else %}autocomplete="off" maxlength="1"{% endif %}
+          {% if error %}aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}
+          class="ui-field min-h-14 max-w-12 flex-1 px-0 text-center font-code text-[22px]">
+        {% endfor %}
+      </div>
+    </fieldset>
+  </template>
+</div>
+{% if error %}<p id="{{ id }}-error" role="alert" class="ui-alert mt-2 bg-danger-soft font-medium text-danger">{{ error }}</p>{% endif %}
+{% endmacro %}

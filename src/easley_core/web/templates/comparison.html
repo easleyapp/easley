@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<section aria-labelledby="comparison-title" class="preview-shell home-section text-center">
+<h1 id="comparison-title" class="marketing-title"><span class="marketing-highlight">Easley</span> vs. ChatGPT Sites<br class="hidden md:block"> and Claude Artifacts</h1>
+<p class="mt-6 text-lg leading-relaxed marketing-secondary">Build with ChatGPT, Claude or another compatible AI, then run your app on Easley. Start from ready-made apps or bring your own code.</p>
+<div class="mt-7 flex flex-wrap justify-center gap-3">
+{% include "partials/marketing_start.html" %}
+<a href="#choose" class="preview-button border-line bg-surface text-ink shadow-card">Compare the options <span aria-hidden="true">↓</span></a>
+</div>
+</section>
+
+<section id="choose" aria-labelledby="options-title" class="home-section scroll-mt-4 bg-home-charcoal text-home-cream">
+<div class="preview-shell">
+<h2 id="options-title" class="home-heading">Compare the options</h2>
+<div class="mt-9 grid gap-4 md:grid-cols-2">
+<article class="home-panel flex flex-col">
+<h3 class="home-subheading">Why Easley over ChatGPT Sites?</h3>
+<p class="mt-3 marketing-secondary">Sites suits teams building and managing their apps inside ChatGPT. Easley gives you more choice over how you build and who needs an AI account.</p>
+<dl class="my-5 divide-y divide-line [&>div]:py-3 [&_dt]:font-semibold [&_dd]:mt-1 [&_dd]:marketing-secondary">
+<div><dt>Change agents without moving your app.</dt><dd>Sites’ editing workflow runs through ChatGPT and Codex. With Easley, use ChatGPT today and another compatible agent for the next update, at the same app address.</dd></div>
+<div><dt>Give colleagues access without ChatGPT accounts.</dt><dd>Invited viewers of a private Site sign in with ChatGPT. Your colleagues open private Easley apps with their Easley accounts.</dd></div>
+</dl>
+<p class="mt-auto rounded-xl bg-accent p-4 text-accent-ink"><strong>Choose Easley if</strong> your team uses different AI tools, or you want private app access separate from ChatGPT.</p>
+</article>
+<article class="home-panel flex flex-col">
+<h3 class="home-subheading">Why Easley over Claude Artifacts?</h3>
+<p class="mt-3 marketing-secondary">Artifacts suits interactive tools you create and share in Claude. Easley gives you a place to run a full web app that can connect to other apps and save its own data.</p>
+<dl class="my-5 divide-y divide-line [&>div]:py-3 [&_dt]:font-semibold [&_dd]:mt-1 [&_dd]:marketing-secondary">
+<div><dt>Store more than text records.</dt><dd>Artifacts’ built-in storage is text-only, with a 20 MB limit per artifact. On Easley, your app can save records, uploaded images and files.</dd></div>
+<div><dt>Run your own app code.</dt><dd>Artifacts provides Claude’s storage and connectors. Easley runs your app’s own code, so your AI can add business rules and connect the tools your team already uses.</dd></div>
+</dl>
+<p class="mt-auto rounded-xl bg-accent p-4 text-accent-ink"><strong>Choose Easley if</strong> you’re building a tool with file uploads, rules specific to your business or links to other apps.</p>
+</article>
+</div>
+<p class="mt-5 text-sm [&_a]:underline [&_a]:underline-offset-4 [&_a]:focus-visible:outline-home-cream">Product guides: <a href="https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites">ChatGPT Sites</a> · <a href="https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them">Claude Artifacts</a></p>
+</div>
+</section>
+
+<section class="preview-shell home-section" aria-labelledby="blocks-benefits">
+  <h2 id="blocks-benefits" class="home-heading">Build the parts that make your app yours</h2>
+  <div class="mt-9 grid gap-4 md:grid-cols-3">
+    {% for title, copy in [
+      ('Start with the basics done', 'Start with Customers to manage people, companies and deals, or bring your own app or static site.'),
+      ('Change how the work gets done', 'Ask your AI to show the fields your team uses, build a new screen or add an approval step.'),
+      ('Share records across apps', 'Use the same people, companies and deals in private apps across your workspace.')
+    ] %}
+    <article class="home-panel"><h3 class="home-subheading">{{ title }}</h3><p class="mt-2 marketing-secondary">{{ copy }}</p></article>
+    {% endfor %}
+  </div>
+</section>
+
+{% include "partials/landing_preview_examples.html" %}
+{% include "partials/product_cta.html" %}
+{% endblock %}

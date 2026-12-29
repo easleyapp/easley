@@ -1,0 +1,59 @@
+{% set use_landing_fonts = chrome.marketing_path or landing_fonts|default(false) -%}
+<!doctype html>
+<html lang="{{ chrome.lang or 'en' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script src="{{ chrome.asset_base_url }}/static/theme.js?v={{ asset_version }}"></script>
+<link rel="stylesheet" href="{{ chrome.asset_base_url }}/static/app.min.css?v={{ asset_version }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+{% if use_landing_fonts %}
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+{% else %}
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,350..600,50..100&amp;family=Instrument+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+{% endif %}
+<title>{% if chrome.title %}{{ chrome.title }}{% else %}Easley{% endif %}</title>
+{% if chrome.no_index %}<meta name="robots" content="noindex, nofollow">
+{% endif %}{% if chrome.description %}<meta name="description" content="{{ chrome.description }}">
+{% endif %}{% if chrome.title %}<meta property="og:title" content="{{ chrome.title }}">
+{% endif %}{% if chrome.description %}<meta property="og:description" content="{{ chrome.description }}">
+{% endif %}{% if chrome.canonical_url %}<link rel="canonical" href="{{ chrome.canonical_url }}">
+{% endif %}{% for alternate in chrome.alternates %}<link rel="alternate" hreflang="{{ alternate.hreflang }}" href="{{ alternate.url }}">
+{% endfor %}<link rel="icon" type="image/png" href="{{ chrome.asset_base_url }}/favicon.png">
+</head>
+<body class="{% if use_landing_fonts %}landing-fonts {% endif %}flex min-h-dvh flex-col bg-canvas font-body leading-[1.55] text-ink antialiased">
+{% if chrome.marketing_path %}{% include "partials/marketing_header.html" %}{% elif chrome.public_header %}{% include "partials/public_header.html" %}{% endif %}
+<div class="flex w-full flex-1 flex-col{% if not chrome.full_bleed %} mx-auto max-w-[1120px] px-5 sm:px-6{% endif %}">
+{% if not (chrome.own_header or chrome.public_header or chrome.marketing_path) %}
+<header class="flex min-h-[68px] flex-wrap items-center gap-4 border-b border-line py-4">
+{% include "partials/brand.html" %}
+{% if chrome.language_links %}<nav aria-label="{{ chrome.language_nav_label }}" class="ml-auto flex items-center gap-3 font-mono text-[0.62rem] uppercase tracking-[0.16em]">
+{% for link in chrome.language_links %}<a href="{{ link.url }}" lang="{{ link.lang }}" hreflang="{{ link.lang }}"{% if link.active %} aria-current="true"{% endif %} class="underline-offset-2 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink {% if link.active %}font-semibold text-ink underline{% else %}text-muted hover:text-ink hover:underline{% endif %}">{{ link.label }}</a>
+{% endfor %}</nav>{% endif %}
+{% if chrome.account_email %}
+<div class="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+<span class="min-w-0 break-all font-body text-[13px] normal-case tracking-normal text-muted">Signed in as {{ chrome.account_email }}</span>
+{% if not chrome.is_dashboard %}<a href="/dashboard/" class="font-body text-[13px] font-medium normal-case tracking-normal text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink">Dashboard</a>{% endif %}
+{% if chrome.account_is_admin %}<a href="/admin" class="font-body text-[13px] font-medium normal-case tracking-normal text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink">Admin</a>{% endif %}
+<form method="post" action="/logout" class="flex shrink-0">
+<input type="hidden" name="csrf" value="{{ chrome.account_csrf_token }}">
+<button type="submit" aria-label="Sign out" title="Sign out" class="grid h-9 w-9 place-items-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path>
+</svg>
+</button>
+</form>
+</div>
+{% endif %}
+<div class="{% if chrome.account_email %}ml-0{% else %}ml-auto{% endif %}">{% include "partials/theme_toggle.html" %}</div>
+</header>
+{% endif %}
+<main id="main-content" class="flex-1{% if not (chrome.full_bleed or chrome.own_header or chrome.public_header) %} pt-8 sm:pt-10{% endif %}">
+{% block content %}{% endblock %}
+</main>
+</div>
+{% if chrome.marketing_path %}{% include "partials/marketing_footer.html" %}{% else %}{% include "partials/footer.html" %}{% endif %}
+</body>
+</html>

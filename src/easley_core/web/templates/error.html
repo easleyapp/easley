@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% set landing_fonts = true %}
+{% block content %}
+<div class="grid lg:grid-cols-4">
+<section class="ui-card min-w-0 p-5 sm:p-6 lg:col-span-2 lg:col-start-2" aria-labelledby="error-title">
+<h1 id="error-title" class="dashboard-title">Something went wrong</h1>
+<p class="ui-alert mt-4 bg-danger-soft text-danger" role="alert">{{ page.message }}</p>
+<div class="ui-form-actions"><a class="ui-btn ui-btn-secondary" href="{{ page.home_url or '/' }}">Go to Easley</a></div>
+</section>
+</div>
+{% endblock %}

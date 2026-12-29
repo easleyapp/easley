@@ -1,0 +1,16 @@
+# Official python:3.15.2-slim image. Refresh the digest with:
+# docker buildx imagetools inspect python:3.15.2-slim
+FROM python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+
+ENV PORT=5000 \
+    DATA_DIR=/data \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+COPY --chown=65532:65532 . .
+RUN mkdir -p /data && chown 65532:65532 /data
+
+EXPOSE 5000
+USER 65532:65532
+ENTRYPOINT ["python", "cmd/app/main.py"]

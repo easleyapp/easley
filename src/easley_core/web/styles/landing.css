@@ -1,0 +1,44 @@
+/*
+ * Landing page styles. Imported by styles/tailwind.css; palette values come
+ * from the theme tokens defined there.
+ */
+
+html {
+  scroll-behavior: smooth;
+}
+
+@supports not (scrollbar-gutter: stable) {
+  html { overflow-y: scroll; }
+}
+
+.landing-root { overflow-x: clip; }
+
+body.landing-fonts {
+  --font-sans: "Helvetica Neue", Arial, sans-serif;
+  --font-body: var(--font-sans);
+  --font-display: "Bricolage Grotesque", var(--font-sans);
+}
+
+.landing-shadow { box-shadow: var(--shadow); }
+.landing-ring-ask { box-shadow: 0 0 0 6px var(--ring-ask), var(--shadow); }
+.landing-ring-run { box-shadow: 0 0 0 6px var(--ring-run), var(--shadow); }
+
+.landing-cta { box-shadow: var(--shadow-cta); }
+.landing-cta:hover { box-shadow: var(--shadow-cta-hover); }
+.landing-tag { box-shadow: var(--shadow-tag); }
+
+[data-public-header].scrolled {
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+html.js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .8s ease, transform .8s ease; }
+html.js .reveal.is-visible { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  html.js .reveal { opacity: 1; transform: none; transition: none; }
+}

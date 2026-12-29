@@ -1,0 +1,11 @@
+<div class="mt-4">
+<p class="text-base leading-relaxed text-ink">{{ page.primary }} will open <strong>{{ page.app.name }}</strong>.</p>
+<p class="mt-1 text-sm leading-relaxed text-inksoft">{{ page.app.access_label }} Connecting does not change this setting.</p>
+{% if page.https.passed %}<p class="mt-2 text-sm leading-relaxed text-success">The HTTPS certificate is ready.</p>{% endif %}
+<p class="mt-2 text-sm leading-relaxed text-inksoft">Continuing records your connection request and shows the website routing records. If DNS already points to Easley, the connection can finish without another DNS change.</p>
+<form method="post" action="{{ page.href }}/connect" class="mt-4">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<button type="submit" class="ui-btn min-h-[44px] px-5 py-2.5 text-sm">Continue to website switch</button>
+</form>
+</div>

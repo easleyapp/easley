@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% set landing_fonts = true %}
+{% block content %}
+<div class="grid lg:grid-cols-4">
+<section class="ui-card min-w-0 p-5 sm:p-6 lg:col-span-2 lg:col-start-2" aria-labelledby="site-not-found-title">
+<h1 id="site-not-found-title" class="dashboard-title">Site not found.</h1>
+<div class="ui-form-actions"><a class="ui-btn ui-btn-secondary" href="{{ page.home_url or '/' }}">Go to Easley</a></div>
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "partials/form_controls.html" import checkbox %}
+{% set landing_fonts = true %}
+{% block content %}
+<div class="grid lg:grid-cols-4">
+<section class="min-w-0 lg:col-span-2 lg:col-start-2" aria-labelledby="signup-setup-title">
+<h1 id="signup-setup-title" class="font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">Name your workspace</h1>
+<p class="mt-3 text-lg marketing-secondary">Verified email: <strong class="break-all font-semibold text-ink">{{ page.email }}</strong>.</p>
+<p class="mt-2 text-sm marketing-secondary">Choose the name your team will see. Use 4–60 letters, numbers, spaces, hyphens or underscores. You can’t rename it after setup.</p>
+{% if page.has_approval %}<p class="ui-alert mt-5 bg-info-soft text-info" role="status">You have an approved personal workspace named <strong class="font-semibold">{{ page.approval_name }}</strong>. You can <a href="{{ page.sign_in_url }}" class="underline underline-offset-4">sign in with your email</a> instead, or choose your own name below.</p>{% endif %}
+{% if page.invitations %}<div class="ui-alert mt-5 bg-info-soft text-info" role="status">
+<p class="font-semibold">You have pending workspace invitations.</p>
+<ul class="mt-2 list-disc space-y-1 pl-5">
+{% for invitation in page.invitations %}<li><strong class="font-semibold">{{ invitation.workspace_name }}</strong>{% if invitation.workspace_kind %} · {{ invitation.workspace_kind }} workspace{% endif %} · expires {{ invitation.expires }}</li>
+{% endfor %}</ul>
+<p class="mt-2">This beta supports one workspace per account. Creating a personal workspace here does not accept these invitations, and you cannot join a second workspace. To join one instead, open its invitation email.</p>
+</div>{% endif %}
+{% if page.error %}<p class="ui-alert mt-5 bg-danger-soft text-danger" role="alert">{{ page.error }}</p>{% endif %}
+{% if page.notice %}<p class="ui-alert mt-5 bg-info-soft text-info">{{ page.notice }}</p>{% endif %}
+<div class="mt-6 rounded-dialog bg-accent p-4 text-accent-ink shadow-card selection:bg-btn selection:text-btn-ink sm:p-6">
+<form method="post" action="/signup/setup">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<label for="workspace-name" class="ui-label text-accent-ink">Workspace name</label>
+<input id="workspace-name" type="text" name="workspace_name" value="{{ page.name }}" required autofocus autocomplete="organization" aria-describedby="workspace-name-help" class="ui-field focus-visible:outline-accent-ink">
+<p id="workspace-name-help" class="ui-hint text-accent-ink">Pick a name your team will recognize. Equivalent spellings and capitalization count as the same name.</p>
+{% if page.invitations %}<label class="mt-5 flex cursor-pointer items-start gap-3 text-sm/5 font-medium">
+{% call checkbox() %}<input type="checkbox" name="proceed" value="1" class="ui-checkbox focus-visible:outline-accent-ink">{% endcall %}
+<span>I understand this creates a personal workspace and does not accept the pending invitation. I can use one workspace in this beta.</span>
+</label>{% endif %}
+<div class="ui-form-actions border-accent-ink/20"><button type="submit" class="ui-btn focus-visible:outline-accent-ink">Create workspace and open dashboard</button></div>
+</form>
+</div>
+</section>
+</div>
+{% endblock %}

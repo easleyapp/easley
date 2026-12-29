@@ -1,0 +1,54 @@
+<section id="how-it-works" tabindex="-1" class="home-section bg-home-charcoal text-home-cream" aria-labelledby="how-title">
+  <div class="preview-shell">
+    <h2 id="how-title" class="home-heading">How Easley works</h2>
+    <div class="mt-10 grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.82fr)]">
+      <div>
+        <h3 class="mb-2 font-semibold text-home-lime">You describe the app to your AI agent</h3>
+        <div class="rounded-2xl bg-surface p-4 text-ink shadow-card">
+          <p class="text-sm text-gray-700 preview-night:text-gray-300">Claude Code, ChatGPT or Claude</p>
+          <p class="mt-2 rounded-lg bg-info-soft px-3 py-2">Build a sales tracker. Show which proposals need a follow-up this week.</p>
+        </div>
+      </div>
+      <span aria-hidden="true" class="justify-self-center rotate-90 text-4xl text-home-lime md:rotate-0">⟶</span>
+      <div>
+        <h3 class="mb-2 font-semibold text-home-lime">Your AI builds it on Easley</h3>
+        <div class="divide-y divide-line rounded-2xl bg-surface px-4 text-ink">
+          <p class="py-3 font-semibold">Sales follow-ups</p>
+          <div class="flex flex-wrap items-baseline justify-between gap-x-2 py-2.5"><p><strong>Harbour Studio</strong> · Dana</p><span class="rounded bg-example-rose px-2">Due today</span></div>
+          <div class="flex flex-wrap items-baseline justify-between gap-x-2 py-2.5"><p><strong>Northline</strong> · Leo</p><span class="rounded bg-example-cool px-2">Due Friday</span></div>
+        </div>
+        <svg aria-hidden="true" class="mx-auto block h-8 w-5 text-home-lime" viewBox="0 0 20 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 28V10" stroke-dasharray="2 4"/><path d="m5 10 5-5 5 5"/>
+        </svg>
+        <p id="modules" class="mb-2 font-semibold text-home-lime">Built on Customers</p>
+        <ul class="grid grid-cols-3 gap-2 font-semibold [&>li]:rounded-xl [&>li]:bg-block-customers [&>li]:px-3 [&>li]:py-4 [&>li]:text-ink">
+          <li>People</li>
+          <li>Companies</li>
+          <li>Deals</li>
+        </ul>
+        <svg aria-hidden="true" class="mx-auto block h-8 w-5 text-home-lime" viewBox="0 0 20 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 28V10" stroke-dasharray="2 4"/><path d="m5 10 5-5 5 5"/>
+        </svg>
+        <div class="rounded-2xl bg-home-lime p-4 text-home-charcoal">
+          <p class="flex items-center gap-2 font-semibold"><span aria-hidden="true" class="grid size-7 shrink-0 place-items-center rounded-lg bg-home-charcoal font-display text-home-cream">E</span> Easley runs it and keeps it up to date. No AWS or Google Cloud to set up.</p>
+          <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+            {% for label, icon in [
+              ('Private to your team', 'M7 10V7a5 5 0 0 1 10 0v3 M5 10h14v11H5z'),
+              ('Teammates join with work email', 'M2 5h20v14H2z M2 5l10 8L22 5'),
+              ('A web address for every app', 'M9 14l6-6 M8 10l-2 2a4 4 0 0 0 6 6l2-2 M10 8l2-2a4 4 0 0 1 6 6l-2 2'),
+              ('Built-in services kept up to date', 'M20 7v5h-5 M4 17v-5h5 M5 9a8 8 0 0 1 14-3l1 4 M4 14l1 4a8 8 0 0 0 14-3'),
+              ('Every published change saved', 'M4 3h13l4 4v14H3V3z M7 3v6h9V3 M7 21v-8h10v8'),
+              ('Storage for files and photos', 'M2 6h8l2 3h10v11H2z')
+            ] %}
+            <li class="flex items-center gap-2 rounded-xl bg-home-cream/75 p-3 text-sm font-semibold">
+              <span class="grid size-7 shrink-0 place-items-center rounded-full bg-home-charcoal text-home-lime"><svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ icon }}"/></svg></span>
+              {{ label }}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+    <p id="for-it" class="mt-8 text-center"><a href="/it" class="font-semibold underline underline-offset-4 focus-visible:outline-home-cream">Security details for IT teams <span aria-hidden="true">→</span></a></p>
+  </div>
+</section>

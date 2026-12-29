@@ -1,0 +1,560 @@
+{% extends "base.html" %}
+{% from "partials/workspace_header.html" import workspace_header with context %}
+{% from "partials/form_controls.html" import select_field %}
+{% from "partials/dns_record.html" import dns_record with context %}
+{% set landing_fonts = true %}
+{% block content %}
+<section aria-labelledby="domain-title"{% if page.auto_progress %} data-domain-progress="{{ page.href }}/progress" data-domain-version="{{ page.progress_version }}"{% endif %}>
+{% call workspace_header(page.primary, [('Domains', '/workspace/domains')]) %}
+<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+<h1 id="domain-title" class="workspace-title min-w-0 break-all">{{ page.primary }}</h1>
+<span class="inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold {% if page.is_connected %}bg-success-soft text-success{% elif page.needs_attention %}bg-danger-soft text-danger{% elif page.is_disconnecting %}bg-warning-soft text-warning{% elif page.is_draft or page.is_preparing or page.is_waiting or page.is_connecting %}bg-warning-soft text-warning{% else %}bg-surface-2 text-inksoft{% endif %}">{{ page.status_label }}</span>
+</div>
+<p class="mt-4 text-sm leading-relaxed">{% if page.is_disconnecting %}New traffic to this domain is blocked while Easley removes its registration. You can still see the domain here until cleanup finishes.{% elif page.is_connected %}This domain is connected{% if page.app %} to {{ page.app.name }}{% endif %}. Visitors stay on this address and see the same app, paths, content and data. Its Easley address still works.{% elif page.is_draft %}This domain is not verified yet. Adding the ownership record does not change your current website or email.{% else %}Easley verified this domain. Complete the current step to connect your app.{% endif %}</p>
+{% endcall %}
+
+{% if page.notice %}<div class="ui-alert mt-5 bg-info-soft font-medium text-info" role="status" aria-live="polite">{{ page.notice }}</div>{% endif %}
+{% if page.error %}<div class="ui-alert mt-5 bg-danger-soft font-medium text-danger" role="alert">{{ page.error }}</div>{% endif %}
+{% if page.attention %}<div class="ui-alert mt-5 bg-warning-soft text-warning" role="alert">
+<p class="font-medium">This domain needs attention.</p>
+<p class="mt-1">{{ page.attention }}</p>
+</div>{% endif %}
+{% if page.paused %}<div class="ui-alert mt-5 bg-warning-soft text-warning" role="status">
+<p class="font-medium">Custom domains are turned off for this workspace.</p>
+<p class="mt-1">Unfinished setup is paused. Ask an installation administrator to turn custom domains on to continue through fresh DNS, ownership, HTTPS and revision checks.</p>
+</div>{% elif not page.workspace_allowed %}<div class="ui-alert mt-5 bg-info-soft text-info" role="status">
+<p class="font-medium">Custom domains are turned off for this workspace.</p>
+<p class="mt-1">This connected address keeps serving, renewing and undergoing ordinary security checks. You can still disconnect or remove it.</p>
+</div>{% endif %}
+
+<dl class="mt-5 grid gap-3 sm:grid-cols-3">
+<div class="ui-card px-4 py-3">
+<dt class="text-xs font-medium text-muted">Hostname</dt>
+<dd class="mt-1 break-all font-code text-sm text-ink">{{ page.primary }}</dd>
+</div>
+<div class="ui-card px-4 py-3">
+<dt class="text-xs font-medium text-muted">App</dt>
+<dd class="mt-1 break-words text-sm font-medium text-ink">{% if page.app %}{{ page.app.name }}{% else %}Not selected yet{% endif %}</dd>
+</div>
+<div class="ui-card px-4 py-3">
+<dt class="text-xs font-medium text-muted">Access</dt>
+<dd class="mt-1 text-sm text-inksoft">{% if page.app %}{% if page.app.public %}Public{% else %}Private{% endif %} — connecting does not change this{% else %}Set when you choose an app{% endif %}</dd>
+</div>
+</dl>
+
+<ol class="mt-6 grid list-none gap-2 p-0 sm:grid-cols-3" aria-label="Domain setup progress">
+<li class="rounded-card border px-4 py-3 {% if page.stage_current(1) %}border-transparent bg-accent text-accent-ink shadow-card{% elif page.stage_complete(1) %}border-line bg-success-soft{% else %}border-line bg-surface-2{% endif %}"{% if page.stage_current(1) %} aria-current="step"{% endif %}>
+<div class="flex items-center gap-2.5">
+<span class="grid h-7 w-7 shrink-0 place-items-center rounded-full border font-code text-xs font-medium {% if page.stage_complete(1) %}border-success bg-surface text-success{% elif page.stage_current(1) %}border-accent-ink bg-accent-ink text-accent{% else %}border-line-strong bg-surface-2 text-muted{% endif %}">{% if page.stage_complete(1) %}✓{% else %}1{% endif %}</span>
+<span class="text-sm font-medium {% if page.stage_current(1) %}text-accent-ink{% else %}text-ink{% endif %}">Prove you own it</span>
+</div>
+<p class="mt-1.5 pl-[38px] text-xs {% if page.stage_current(1) %}text-accent-ink{% else %}text-muted{% endif %}">{% if page.stage_complete(1) %}Complete{% elif page.stage_current(1) %}Current step{% else %}Next{% endif %}</p>
+</li>
+<li class="rounded-card border px-4 py-3 {% if page.stage_current(2) %}border-transparent bg-accent text-accent-ink shadow-card{% elif page.stage_complete(2) %}border-line bg-success-soft{% else %}border-line bg-surface-2{% endif %}"{% if page.stage_current(2) %} aria-current="step"{% endif %}>
+<div class="flex items-center gap-2.5">
+<span class="grid h-7 w-7 shrink-0 place-items-center rounded-full border font-code text-xs font-medium {% if page.stage_complete(2) %}border-success bg-surface text-success{% elif page.stage_current(2) %}border-accent-ink bg-accent-ink text-accent{% else %}border-line-strong bg-surface-2 text-muted{% endif %}">{% if page.stage_complete(2) %}✓{% else %}2{% endif %}</span>
+<span class="text-sm font-medium {% if page.stage_current(2) %}text-accent-ink{% else %}text-ink{% endif %}">Point it to Easley</span>
+</div>
+<p class="mt-1.5 pl-[38px] text-xs {% if page.stage_current(2) %}text-accent-ink{% else %}text-muted{% endif %}">{% if page.stage_complete(2) %}Complete{% elif page.stage_current(2) %}Current step{% else %}Next{% endif %}</p>
+</li>
+<li class="rounded-card border px-4 py-3 {% if page.stage_current(3) %}border-transparent bg-accent text-accent-ink shadow-card{% elif page.stage_complete(3) %}border-line bg-success-soft{% else %}border-line bg-surface-2{% endif %}"{% if page.stage_current(3) %} aria-current="step"{% endif %}>
+<div class="flex items-center gap-2.5">
+<span class="grid h-7 w-7 shrink-0 place-items-center rounded-full border font-code text-xs font-medium {% if page.stage_complete(3) %}border-success bg-surface text-success{% elif page.stage_current(3) %}border-accent-ink bg-accent-ink text-accent{% else %}border-line-strong bg-surface-2 text-muted{% endif %}">{% if page.stage_complete(3) %}✓{% else %}3{% endif %}</span>
+<span class="text-sm font-medium {% if page.stage_current(3) %}text-accent-ink{% else %}text-ink{% endif %}">Go live</span>
+</div>
+<p class="mt-1.5 pl-[38px] text-xs {% if page.stage_current(3) %}text-accent-ink{% else %}text-muted{% endif %}">{% if page.stage_complete(3) %}Complete{% elif page.stage_current(3) %}Current step{% else %}Next{% endif %}</p>
+</li>
+</ol>
+
+{% if page.auto_progress %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary" data-domain-progress-message role="status" aria-live="polite">This page reads saved progress and updates automatically. Easley keeps checking if you close it.</p>
+{% endif %}
+
+{% if page.stage == 1 %}
+<section class="mt-6 ui-card p-5 sm:p-6" aria-labelledby="stage-one-title">
+<div class="flex flex-wrap items-start justify-between gap-3">
+<div>
+<p class="text-sm font-medium text-muted">Stage 1 of 3</p>
+<h2 id="stage-one-title" class="home-subheading mt-1">Prove you own it</h2>
+</div>
+<span class="inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold {% if page.ownership.passed %}bg-success-soft text-success{% elif page.ownership.failed %}bg-danger-soft text-danger{% else %}bg-surface-2 text-inksoft{% endif %}">{{ page.ownership.label }}</span>
+</div>
+
+{% if page.is_owner %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">Add one TXT record at your DNS provider. It proves this workspace controls {{ page.primary }}. It does not switch website traffic or change email. Keep the record in place while the domain is connected.</p>
+<ol class="mt-5 grid list-none gap-4 p-0">
+<li class="flex gap-3">
+<span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent font-code text-xs font-medium text-accent-ink" aria-hidden="true">1</span>
+<div>
+<p class="text-sm font-medium text-ink">Open the DNS settings for {{ page.primary }}</p>
+<p class="mt-1 text-sm leading-relaxed marketing-secondary">Your registrar and DNS provider can be different. Edit records where this domain’s DNS is hosted.</p>
+</div>
+</li>
+<li class="flex gap-3">
+<span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent font-code text-xs font-medium text-accent-ink" aria-hidden="true">2</span>
+<div class="min-w-0 flex-1">
+<p class="text-sm font-medium text-ink">Add this TXT record</p>
+<p class="mt-1 text-sm leading-relaxed marketing-secondary">Use the exact generated name and value. Do not use an example from another domain.</p>
+{% set group = page.ownership_group %}
+{% if group %}
+<div class="mt-3 grid gap-3">
+{% for record in group.records %}
+{{ dns_record(group, record, loop.index0, 'Value') }}
+{% endfor %}
+</div>
+{% endif %}
+</div>
+</li>
+<li class="flex gap-3">
+<span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent font-code text-xs font-medium text-accent-ink" aria-hidden="true">3</span>
+<div>
+<p class="text-sm font-medium text-ink">Save the record, then check it</p>
+<p class="mt-1 text-sm leading-relaxed marketing-secondary">DNS can take time to update. If the record is not visible yet, keep it in place and check again.</p>
+</div>
+</li>
+</ol>
+{% include "partials/domain_dns_guidance.html" %}
+{% else %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">The workspace owner adds the ownership record and checks it. You can review the current state here. Ownership values are shown only to the owner.</p>
+{% endif %}
+
+<div class="mt-5 rounded-control border border-line bg-surface-2 p-4">
+<div class="flex flex-wrap items-baseline justify-between gap-2">
+<p class="text-xs font-medium text-muted">Current result</p>
+<p class="text-sm {% if page.ownership.passed %}font-medium text-success{% elif page.ownership.failed %}font-medium text-danger{% else %}text-inksoft{% endif %}">{{ page.ownership.label }}{% if page.ownership.when %} · {{ page.ownership.when }}{% endif %}</p>
+</div>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">{{ page.next_action }}</p>
+{% if page.is_owner and page.can_verify_now %}
+<form method="post" action="{{ page.href }}/check-ownership" class="mt-3 flex flex-wrap items-center gap-3">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<button type="submit" class="ui-btn">Check ownership</button>
+<p class="text-sm leading-relaxed text-muted">The check runs when you select this button.</p>
+</form>
+{% elif page.is_owner %}
+<p class="mt-2 text-sm leading-relaxed text-muted">The check becomes available again when the registration can be verified. If the ownership claim expired, remove the domain and add it again.</p>
+{% else %}
+<p class="mt-2 text-sm leading-relaxed text-muted">Only the workspace owner runs this check.</p>
+{% endif %}
+</div>
+</section>
+
+{% elif page.stage == 2 %}
+<section class="mt-6 ui-card p-5 sm:p-6" aria-labelledby="stage-two-title">
+<div class="flex flex-wrap items-start justify-between gap-3">
+<div>
+<p class="text-sm font-medium text-muted">Stage 2 of 3</p>
+<h2 id="stage-two-title" class="home-subheading mt-1">Point it to Easley</h2>
+</div>
+<span class="inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold {% if page.needs_attention %}bg-danger-soft text-danger{% elif page.is_waiting or page.is_connecting or page.is_preparing %}bg-warning-soft text-warning{% else %}bg-surface-2 text-inksoft{% endif %}">{{ page.status_label }}</span>
+</div>
+{% if page.awaiting_connection %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">Your connection request is saved. Add or correct the website routing records for {{ page.primary }}. Easley finishes the connection when ownership, HTTPS and routing pass, even if you close this page.</p>
+{% else %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">Choose the app, prepare its certificate and then record the website-switch request. Your current website stays unchanged until you replace its DNS records in the last part of this stage.</p>
+{% endif %}
+
+{% set ownership_group = page.ownership_group %}
+{% if ownership_group %}
+<details class="mt-4 rounded-control border border-line bg-surface-2 p-4">
+<summary class="cursor-pointer text-sm font-medium text-ink">Ownership verified — show the TXT record</summary>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">{{ ownership_group.intro }}</p>
+<ul class="mt-2 list-none space-y-2 p-0">
+{% for record in ownership_group.records %}
+<li class="rounded-control border border-line bg-surface p-3">
+<p class="text-xs text-muted">{{ record.type }} · <span class="break-all font-code text-ink">{{ record.name }}</span></p>
+<p class="mt-1 break-all font-code text-sm text-ink">{{ record.value }}</p>
+</li>
+{% endfor %}
+</ul>
+</details>
+{% endif %}
+
+{% if page.has_app %}
+<div class="mt-4 rounded-control border border-line bg-surface-2 p-4">
+<div class="flex flex-wrap items-start justify-between gap-2">
+<div class="min-w-0">
+<p class="text-xs font-medium text-muted">Selected app</p>
+<p class="mt-1 break-words text-base font-medium text-ink">{{ page.app.name }}</p>
+</div>
+<span class="inline-flex shrink-0 items-center rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-inksoft">{% if page.app.public %}Public{% else %}Private{% endif %}</span>
+</div>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">{{ page.app.access_label }}</p>
+<p class="mt-1 text-sm leading-relaxed marketing-secondary">App availability: <span class="{% if page.app_unavailable %}font-medium text-warning{% else %}font-medium text-success{% endif %}">{{ page.app.availability_label }}</span></p>
+{% if page.native_url %}<p class="mt-1 break-all text-sm leading-relaxed text-muted">Easley address: <a href="{{ page.native_url }}" class="font-medium text-inksoft underline decoration-line-strong underline-offset-4 hover:decoration-ink">{{ page.native_url }}</a></p>{% endif %}
+{% if page.app_unavailable %}<p class="mt-2 text-sm leading-relaxed text-warning">A stopped or unavailable app cannot serve this domain or its Easley address. Start or deploy it before changing website traffic.</p>{% endif %}
+{% if not page.can_select_app and not page.can_request_connection %}<p class="mt-2 text-sm leading-relaxed text-muted">Only this app’s creator can change its connection. You can review the current state and DNS instructions here.</p>{% endif %}
+</div>
+{% else %}
+<div class="mt-4 border-t border-line pt-4">
+<h3 class="home-subheading">Choose an app</h3>
+{% if not page.provisioning_available %}<p class="mt-2 text-sm leading-relaxed marketing-secondary">App selection will be available after your Easley operator finishes the shared domain setup. You can keep your ownership record in place.</p>{% elif page.can_prepare %}{% include "partials/domain_choose_app.html" %}{% else %}<p class="mt-2 text-sm leading-relaxed marketing-secondary">An app’s creator in this workspace chooses the app and prepares HTTPS. Workspace ownership does not grant authority over another member’s app. You can review the current state here.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if page.is_owner and page.stage_groups %}{% include "partials/domain_dns_guidance.html" %}{% endif %}
+{% if page.has_app %}
+<section class="mt-5 border-t border-line pt-5" aria-labelledby="stage-two-https-title">
+<h3 id="stage-two-https-title" class="home-subheading">Prepare HTTPS</h3>
+<div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface-2 px-4 py-3">
+<div>
+<p class="text-xs font-medium text-muted">Certificate</p>
+<p class="mt-1 text-sm {% if page.https.passed %}font-medium text-success{% elif page.https.failed %}font-medium text-danger{% else %}text-inksoft{% endif %}">{{ page.https.label }}</p>
+</div>
+{% if page.https.when %}<p class="font-code text-xs text-muted">Last checked {{ page.https.when }}</p>{% endif %}
+</div>
+<div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface-2 px-4 py-3">
+<div>
+<p class="text-xs font-medium text-muted">Hostname activation</p>
+<p class="mt-1 text-sm {% if page.provider.passed %}font-medium text-success{% elif page.provider.failed %}font-medium text-danger{% else %}text-inksoft{% endif %}">{{ page.provider.label }}</p>
+</div>
+<p class="text-sm text-muted">Separate from certificate readiness.</p>
+</div>
+{% if page.https.passed %}
+<p class="mt-3 text-sm leading-relaxed text-success">HTTPS is ready. Certificate readiness is separate from website activation, which follows the routing change.</p>
+{% else %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">Certificate readiness is separate from ownership and website activation. Add every record shown below, then check again. These records do not switch your website traffic. Keep them for renewal.</p>
+{% endif %}
+{% if page.https_groups %}
+{% if page.https.passed %}<p class="mt-3 text-sm leading-relaxed marketing-secondary">Hostname activation may still need the verification records below.</p>{% endif %}
+<div class="mt-3 grid gap-4">
+{% for group in page.https_groups %}
+<div class="rounded-card border border-line bg-surface p-4 shadow-card">
+<h4 class="home-subheading">{{ group.title }}</h4>
+<p class="mt-1 text-sm leading-relaxed marketing-secondary">{{ group.intro }}</p>
+<div class="mt-3 grid gap-3">
+{% for record in group.records %}
+{{ dns_record(group, record, loop.index0, 'Value') }}
+{% endfor %}
+</div>
+</div>
+{% endfor %}
+</div>
+{% elif not page.https.passed %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">No certificate records are needed right now. Easley may add them as preparation continues. Return to this page for current values.</p>
+{% endif %}
+{% if page.can_check and (not page.https.passed or not page.provider.passed) %}
+<form method="post" action="{{ page.href }}/check-https" class="mt-3 flex flex-wrap items-center gap-3">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<button type="submit" class="ui-btn">Check HTTPS</button>
+<p class="text-sm leading-relaxed text-muted">Easley also checks progress in the background. Certificate records can change, so return here for the current values.</p>
+</form>
+{% endif %}
+</section>
+{% endif %}
+
+{% if page.awaiting_connection %}
+{% set routing_group = page.routing_group %}
+{% if routing_group %}
+<section class="mt-5 border-t border-line pt-5" aria-labelledby="stage-two-routing-title">
+<h3 id="stage-two-routing-title" class="home-subheading">Switch website traffic</h3>
+<div class="mt-3 rounded-control border border-warning bg-warning-soft p-4 text-sm leading-relaxed text-warning">
+<p class="font-medium">These records switch your live website traffic.</p>
+<p class="mt-2">Save your existing website records before you change anything. Replace only conflicting A, AAAA or CNAME records for {{ page.primary }}. Keep the old site available while cached answers expire. Leave mail records (MX, SPF, DKIM and DMARC), verification records and unrelated subdomains unchanged.</p>
+{% if not page.https.passed %}<p class="mt-2">HTTPS is not ready yet. Visitors may see a certificate or hosting error until the remaining checks finish.</p>{% endif %}
+<p class="mt-2">{{ page.routing_hint }}</p>
+<p class="mt-2">If you need the old website back, restore the records you saved, then cancel this connection below.</p>
+</div>
+<div class="mt-3 grid gap-3">
+{% for record in routing_group.records %}
+{{ dns_record(routing_group, record, loop.index0, 'Target') }}
+{% endfor %}
+</div>
+</section>
+{% endif %}
+<div class="mt-5 rounded-control border border-line bg-surface-2 p-4">
+<div class="flex flex-wrap items-baseline justify-between gap-2">
+<p class="text-xs font-medium text-muted">Current result</p>
+<p class="text-sm {% if page.routing.passed %}font-medium text-success{% elif page.routing.failed %}font-medium text-danger{% else %}text-inksoft{% endif %}">{{ page.routing.label }}{% if page.routing.when %} · {{ page.routing.when }}{% endif %}</p>
+</div>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">{{ page.next_action }}</p>
+<div class="mt-3 flex flex-wrap items-center gap-3">
+{% if page.can_check %}{% include "partials/domain_check_connection.html" %}{% endif %}
+{% if page.can_disconnect %}
+<form method="post" action="{{ page.href }}/disconnect">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<button type="submit" class="ui-btn ui-btn-quiet text-danger">{{ page.disconnect_label }}</button>
+</form>
+{% endif %}
+</div>
+<p class="mt-2 text-sm leading-relaxed text-muted">Saving your old website records first lets you restore them and cancel this connection if the new site is not ready.</p>
+</div>
+{% else %}
+<section class="mt-5 border-t border-line pt-5" aria-labelledby="stage-two-switch-title">
+<h3 id="stage-two-switch-title" class="home-subheading">Continue to website switch</h3>
+{% if page.has_app and page.app_unavailable %}
+<div class="mt-3 rounded-control border border-line bg-warning-soft p-4 text-sm leading-relaxed text-warning">
+<p class="font-medium">This app cannot serve yet.</p>
+<p class="mt-2">Start or deploy {{ page.app.name }} from the dashboard before switching website traffic. A stopped app is unavailable at both the custom and Easley addresses, and visiting the domain cannot start it.</p>
+</div>
+{% elif page.has_app and page.can_request_connection %}
+{% if page.https.passed %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">The certificate is ready. Continue to record the website-switch request, then replace only the conflicting records shown after it is accepted.</p>
+{% include "partials/domain_connect.html" %}
+{% else %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">Preparing the certificate before switching an existing website avoids a visibly broken site while HTTPS finishes.</p>
+<details class="mt-3 rounded-control border border-line bg-surface-2 p-4">
+<summary class="cursor-pointer text-sm font-medium text-ink">This domain has no current website</summary>
+<div class="mt-3 rounded-control border border-line bg-warning-soft p-3 text-sm leading-relaxed text-warning">
+<p class="font-medium">Visitors may see an error until HTTPS is ready.</p>
+<p class="mt-1">You can record connection intent now and add the certificate and routing records together. Do not use this option for a website that is still serving traffic.</p>
+</div>
+{% include "partials/domain_connect.html" %}
+</details>
+{% endif %}
+{% elif not page.provisioning_available %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">Connection must wait for your Easley operator to finish the shared domain setup.</p>
+{% elif page.has_app %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">Only {{ page.app.name }}’s creator can continue to the website switch from their own signed-in session. You can review the current state and instructions here.</p>
+{% endif %}
+</section>
+
+<div class="mt-5 rounded-control border border-line bg-surface-2 p-4">
+<div class="flex flex-wrap items-baseline justify-between gap-2">
+<p class="text-xs font-medium text-muted">Current result</p>
+<p class="text-sm text-inksoft">{% if page.has_app %}HTTPS: {{ page.https.label }}{% if page.https.when %} · {{ page.https.when }}{% endif %}{% else %}No app selected yet{% endif %}</p>
+</div>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">{{ page.next_action }}</p>
+</div>
+{% endif %}
+</section>
+
+{% else %}
+{% if page.is_disconnecting %}
+<section class="mt-6 ui-card p-5 sm:p-6" aria-labelledby="stage-three-title">
+<div class="flex flex-wrap items-start justify-between gap-3">
+<div>
+<p class="text-sm font-medium text-muted">Stage 3 of 3</p>
+<h2 id="stage-three-title" class="home-subheading mt-1">Removing this domain</h2>
+</div>
+<span class="inline-flex shrink-0 items-center rounded-full bg-warning-soft px-3 py-1 text-xs font-semibold text-warning">{{ page.status_label }}</span>
+</div>
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">{% if page.needs_attention %}{{ page.next_action }}{% else %}Easley has stopped new traffic to this registration and is completing cleanup. This page shows the result when it finishes.{% endif %}</p>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">Removal covers the whole registration{% if page.has_multiple_hosts %}, including {{ page.host_list_label }}{% endif %}. It does not delete {% if page.app %}{{ page.app.name }}{% else %}an app{% endif %}, its source or its data. The domain’s DNS records still point at Easley until you change them, so visitors may see a browser or provider error.</p>
+</section>
+{% else %}
+<section class="mt-6 ui-card p-5 sm:p-6" aria-labelledby="stage-three-title">
+<div class="flex flex-wrap items-start justify-between gap-3">
+<div>
+<p class="text-sm font-medium text-muted">Stage 3 of 3</p>
+<h2 id="stage-three-title" class="home-subheading mt-1">{% if page.app_unavailable %}Domain connected — app unavailable{% else %}Connected and available{% endif %}</h2>
+</div>
+<span class="inline-flex shrink-0 items-center rounded-full {% if page.app_unavailable %}bg-warning-soft text-warning{% elif page.app %}bg-success-soft text-success{% else %}bg-surface-2 text-inksoft{% endif %} px-3 py-1 text-xs font-semibold">{% if not page.app %}App not selected{% elif page.app_unavailable %}App unavailable{% else %}App available{% endif %}</span>
+</div>
+{% if page.app_unavailable %}
+<div class="mt-4 rounded-control border border-line bg-warning-soft p-4 text-sm leading-relaxed text-warning">
+<p class="font-medium">The domain connection passes, but the app cannot serve.</p>
+<p class="mt-2">{% if page.app %}{{ page.app.name }}{% else %}The selected app{% endif %} is stopped or has no available release. Both the custom address and the Easley address show its unavailable response. Start or deploy it from the dashboard; visiting the domain cannot start it.</p>
+</div>
+{% else %}
+<p class="mt-3 text-sm leading-relaxed marketing-secondary">Ownership, HTTPS, hostname activation and routing evidence all pass. This address serves {% if page.app %}{{ page.app.name }}{% else %}the selected app{% endif %} alongside its Easley address.</p>
+{% endif %}
+
+<div class="mt-4 rounded-control border border-line bg-surface-2 p-4">
+<label for="domain-address" class="ui-label">Custom address</label>
+<div class="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-start">
+<input id="domain-address" class="ui-field font-code text-[13px] sm:flex-1" type="text" value="{{ page.custom_url }}" readonly>
+<button type="button" data-copy-target="domain-address" class="ui-btn ui-btn-secondary shrink-0">Copy address</button>
+<a href="{{ page.custom_url }}" class="ui-btn shrink-0">Open site ↗</a>
+</div>
+<p id="domain-address-feedback" class="mt-1.5 min-h-5 text-sm text-inksoft" role="status" aria-live="polite"></p>
+{% if page.native_url %}<p class="mt-1 break-all text-sm leading-relaxed text-muted">Easley address: <a href="{{ page.native_url }}" class="font-medium text-inksoft underline decoration-line-strong underline-offset-4 hover:decoration-ink">{{ page.native_url }}</a></p>{% endif %}
+</div>
+
+<div class="mt-4 grid gap-3 sm:grid-cols-2">
+<div class="rounded-control border border-line bg-surface-2 px-4 py-3">
+<p class="text-xs font-medium text-muted">Ownership</p>
+<p class="mt-1 text-sm {% if page.ownership.passed %}font-medium text-success{% elif page.ownership.failed %}font-medium text-danger{% else %}text-inksoft{% endif %}">{{ page.ownership.label }}{% if page.ownership.when %} <span class="font-code text-xs font-normal text-muted">· {{ page.ownership.when }}</span>{% endif %}</p>
+</div>
+<div class="rounded-control border border-line bg-surface-2 px-4 py-3">
+<p class="text-xs font-medium text-muted">Traffic</p>
+<p class="mt-1 text-sm {% if page.routing.passed %}font-medium text-success{% elif page.routing.failed %}font-medium text-danger{% else %}text-inksoft{% endif %}">{{ page.routing.label }}{% if page.routing.when %} <span class="font-code text-xs font-normal text-muted">· {{ page.routing.when }}</span>{% endif %}</p>
+</div>
+<div class="rounded-control border border-line bg-surface-2 px-4 py-3">
+<p class="text-xs font-medium text-muted">HTTPS</p>
+<p class="mt-1 text-sm {% if page.https.passed %}font-medium text-success{% elif page.https.failed %}font-medium text-danger{% else %}text-inksoft{% endif %}">{{ page.https.label }}{% if page.https.when %} <span class="font-code text-xs font-normal text-muted">· {{ page.https.when }}</span>{% endif %}</p>
+</div>
+<div class="rounded-control border border-line bg-surface-2 px-4 py-3">
+<p class="text-xs font-medium text-muted">App</p>
+<p class="mt-1 text-sm {% if page.app_unavailable %}font-medium text-warning{% elif page.app %}font-medium text-success{% else %}text-inksoft{% endif %}">{% if page.app %}{{ page.app.availability_label }}{% else %}Not selected{% endif %}</p>
+</div>
+</div>
+
+<div class="mt-4 rounded-control border border-line bg-surface-2 p-4">
+<div class="flex flex-wrap items-baseline justify-between gap-2">
+<p class="text-xs font-medium text-muted">Current result</p>
+{% if page.checked %}<p class="font-code text-xs text-muted">Last check {{ page.checked }}</p>{% endif %}
+</div>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">{{ page.next_action }}</p>
+{% if page.can_check %}<div class="mt-3">{% include "partials/domain_check_connection.html" %}</div>{% endif %}
+</div>
+
+<div class="mt-5 border-t border-line pt-4">
+<h3 class="home-subheading">After the switch</h3>
+<ul class="mt-2 list-disc space-y-2 pl-5 text-sm leading-relaxed marketing-secondary">
+<li>Open the pages and submit the forms you use at the custom address.</li>
+<li>Test app-owned sign-in. Browser storage is separate for each address, so some people may need to sign in again; the app decides.</li>
+<li>Update any external sign-in callback or absolute URL settings the app uses for this address.</li>
+<li>Keep the ownership, certificate and routing records in place while the domain is connected.</li>
+</ul>
+</div>
+</section>
+{% endif %}
+{% endif %}
+
+{% if page.remove_confirm %}
+<section class="mt-6 rounded-card border border-danger bg-danger-soft p-5 shadow-card sm:p-6" aria-labelledby="remove-confirm-title">
+<h2 id="remove-confirm-title" class="home-subheading text-danger">Remove {{ page.remove_confirm.primary }}?</h2>
+<p class="mt-2 text-sm leading-relaxed text-ink">Easley stops serving this domain, revokes sessions and unfinished sign-ins bound to it, and removes the whole registration{% if page.has_multiple_hosts %} for {{ page.host_list_label }} ({{ page.hosts|length }} hostnames){% endif %}. This does not delete {% if page.remove_confirm.app_name %}{{ page.remove_confirm.app_name }}{% else %}the app{% endif %} or its source and data. The domain’s DNS records still point at Easley until you change them, and visitors may see a browser or provider error.</p>
+{% if page.has_multiple_hosts %}<p class="mt-2 text-sm leading-relaxed text-ink">This registration includes every hostname listed under technical details. Removal cannot keep one hostname while removing another.</p>{% endif %}
+<p class="mt-2 text-sm leading-relaxed text-ink">After removal, remove or update the domain’s DNS records with your DNS provider. If you plan to move the website to another host, prepare that host first.</p>
+<form method="post" action="/workspace/domains/{{ page.id }}/remove" class="mt-4 flex flex-wrap items-center gap-3">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="confirm" value="remove">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<button type="submit" class="ui-btn ui-btn-danger">Remove domain</button>
+<a href="{{ page.href }}" class="text-sm font-medium text-ink underline underline-offset-4 hover:text-inksoft">Keep domain</a>
+</form>
+</section>
+{% endif %}
+
+{% if page.disconnect_confirm %}
+<section class="mt-6 rounded-card border border-line bg-warning-soft p-5 shadow-card sm:p-6" aria-labelledby="disconnect-confirm-title">
+<h2 id="disconnect-confirm-title" class="home-subheading text-warning">{% if page.awaiting_connection %}Cancel this connection?{% else %}Disconnect {{ page.disconnect_confirm.primary }}?{% endif %}</h2>
+<p class="mt-2 text-sm leading-relaxed text-ink">Easley stops serving {{ page.disconnect_confirm.app_name }} at this address and revokes app sessions and unfinished sign-ins bound to it. {% if page.awaiting_connection %}It also clears the connection request, so a later DNS change cannot activate it. The workspace keeps the verified domain and its prepared certificate.{% else %}The workspace keeps the verified domain and its registration, so you can connect an app later. Its DNS records still point at Easley and it serves no app until you connect one.{% endif %}</p>
+<p class="mt-2 text-sm leading-relaxed text-ink">Browsers may keep app-owned cookies and local storage for this address. Changing the target app requires a new connection request.</p>
+{% if page.has_multiple_hosts %}<p class="mt-2 text-sm leading-relaxed text-ink">This action affects the whole registration, including {{ page.host_list_label }}.</p>{% endif %}
+<form method="post" action="/workspace/domains/{{ page.id }}/disconnect" class="mt-4 flex flex-wrap items-center gap-3">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="confirm" value="disconnect">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<button type="submit" class="ui-btn">{{ page.disconnect_label }}</button>
+<a href="{{ page.href }}" class="text-sm font-medium text-ink underline underline-offset-4 hover:text-inksoft">Keep connection</a>
+</form>
+</section>
+{% endif %}
+
+{% if page.can_disconnect or page.can_remove %}
+<section class="mt-8" aria-labelledby="manage-domain-title">
+<h2 id="manage-domain-title" class="home-subheading">Manage this domain</h2>
+<div class="mt-3 ui-card divide-y divide-line">
+{% if page.can_disconnect %}
+<div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+<div>
+<p class="text-sm font-medium text-ink">{{ page.disconnect_label }}</p>
+<p class="mt-1 text-sm leading-relaxed marketing-secondary">{% if page.awaiting_connection %}Stops this connection request and keeps the verified domain and certificate.{% else %}Stops serving the app at this address and keeps the verified domain for later use.{% endif %}</p>
+</div>
+<form method="post" action="{{ page.href }}/disconnect" class="shrink-0">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<button type="submit" class="ui-btn ui-btn-quiet text-danger">{{ page.disconnect_label }}</button>
+</form>
+</div>
+{% endif %}
+{% if page.can_remove %}
+<div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+<div>
+<p class="text-sm font-medium text-ink">Remove domain</p>
+<p class="mt-1 text-sm leading-relaxed marketing-secondary">Removes the whole registration{% if page.has_multiple_hosts %}, including every hostname in it{% endif %}, and queues provider cleanup. App source, app data and the Easley address stay.</p>
+</div>
+<form method="post" action="{{ page.href }}/remove" class="shrink-0">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<button type="submit" class="ui-btn ui-btn-quiet text-danger">Remove domain</button>
+</form>
+</div>
+{% endif %}
+</div>
+<p class="mt-2 text-sm leading-relaxed text-muted">Easley asks you to confirm before it disconnects or removes a registration.</p>
+</section>
+{% endif %}
+
+<details class="ui-card mt-8 p-5 sm:p-6">
+<summary class="cursor-pointer font-medium text-ink">Technical details and checks</summary>
+<div class="mt-4 grid gap-4 md:grid-cols-2">
+<section class="ui-card p-5" aria-labelledby="hosts-title">
+<h2 id="hosts-title" class="home-subheading">Hostnames</h2>
+<ul class="mt-3 list-none space-y-3 p-0">
+{% for host in page.hosts %}
+<li class="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3 last:border-0 last:pb-0">
+<div class="min-w-0">
+<p class="break-all font-code text-sm text-ink">{{ host.name }}</p>
+<p class="mt-1 text-xs text-muted">{{ host.role_label }}{% if host.checked %} · Last checked {{ host.checked }}{% endif %}</p>
+</div>
+<p class="shrink-0 text-sm font-medium {% if host.passed %}text-success{% elif host.https %}text-info{% else %}text-inksoft{% endif %}">{{ host.status_label }}</p>
+</li>
+{% endfor %}
+</ul>
+{% if page.has_multiple_hosts %}<p class="mt-3 text-sm leading-relaxed text-muted">This registration includes {{ page.hosts|length }} hostnames. The walkthrough above covers {{ page.primary }}. Whole-registration actions affect every hostname listed here.</p>{% endif %}
+</section>
+
+<section class="ui-card p-5" aria-labelledby="checks-title">
+<h2 id="checks-title" class="home-subheading">Checks</h2>
+<dl class="mt-3 space-y-2.5 text-sm">
+<div class="flex flex-wrap items-baseline justify-between gap-2"><dt class="font-medium text-ink">Ownership</dt><dd class="{% if page.ownership.passed %}text-success{% elif page.ownership.failed %}text-danger{% else %}text-inksoft{% endif %}">{{ page.ownership.label }}{% if page.ownership.when %} <span class="text-muted">· {{ page.ownership.when }}</span>{% endif %}</dd></div>
+<div class="flex flex-wrap items-baseline justify-between gap-2"><dt class="font-medium text-ink">HTTPS</dt><dd class="{% if page.https.passed %}text-success{% elif page.https.failed %}text-danger{% else %}text-inksoft{% endif %}">{{ page.https.label }}{% if page.https.when %} <span class="text-muted">· {{ page.https.when }}</span>{% endif %}</dd></div>
+<div class="flex flex-wrap items-baseline justify-between gap-2"><dt class="font-medium text-ink">Traffic</dt><dd class="{% if page.routing.passed %}text-success{% elif page.routing.failed %}text-danger{% else %}text-inksoft{% endif %}">{{ page.routing.label }}{% if page.routing.when %} <span class="text-muted">· {{ page.routing.when }}</span>{% endif %}</dd></div>
+<div class="flex flex-wrap items-baseline justify-between gap-2"><dt class="font-medium text-ink">Domain activation</dt><dd class="{% if page.provider.passed %}text-success{% elif page.provider.failed %}text-danger{% else %}text-inksoft{% endif %}">{{ page.provider.label }}</dd></div>
+<div class="flex flex-wrap items-baseline justify-between gap-2"><dt class="font-medium text-ink">App</dt><dd class="{% if page.app_unavailable %}text-warning{% elif page.app %}text-success{% else %}text-inksoft{% endif %}">{% if page.app %}{{ page.app.availability_label }}{% else %}Not selected{% endif %}</dd></div>
+</dl>
+<dl class="mt-4 space-y-1.5 border-t border-line pt-3 text-sm text-muted">
+{% if page.provider_label %}<div><dt class="inline text-xs font-medium text-muted">DNS provider</dt> <dd class="inline text-inksoft">{{ page.provider_label }}</dd></div>{% endif %}
+{% if page.checked %}<div><dt class="inline text-xs font-medium text-muted">Last check</dt> <dd class="inline text-inksoft">{{ page.checked }}</dd></div>{% endif %}
+</dl>
+</section>
+</div>
+
+{% if page.can_set_dns_provider %}
+<div class="mt-5 border-t border-line pt-4">
+<h3 class="home-subheading">DNS provider guidance</h3>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">Current guidance: {% if page.provider_label %}{{ page.provider_label }}{% else %}Not recorded{% endif %}. If this is wrong, correct it so the instructions match your DNS editor.</p>
+<form method="post" action="{{ page.href }}/dns-provider" class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<div class="sm:flex-1">
+<label for="domain-dns-provider" class="ui-label">Where do you manage DNS?</label>
+{% call select_field() %}
+<select id="domain-dns-provider" name="dns_provider" class="ui-field" aria-describedby="domain-dns-provider-help">
+<option value="cloudflare"{% if page.dns_provider == 'cloudflare' %} selected{% endif %}>Cloudflare</option>
+<option value="other"{% if page.dns_provider == 'other' %} selected{% endif %}>Another provider</option>
+<option value="unsure"{% if page.dns_provider == 'unsure' or page.dns_provider == '' %} selected{% endif %}>I’m not sure</option>
+</select>
+{% endcall %}
+</div>
+<button type="submit" class="ui-btn ui-btn-secondary shrink-0">Update guidance</button>
+</form>
+<p id="domain-dns-provider-help" class="ui-hint">This changes only the guidance shown here. It does not edit DNS records, change the connection or create a new registration.</p>
+</div>
+{% endif %}
+
+{% if page.stage == 3 %}
+{% if page.record_groups %}
+<details class="mt-5 border-t border-line pt-4">
+<summary class="cursor-pointer text-sm font-medium text-ink">DNS records in this registration</summary>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">These are the current ownership, certificate and routing records visible to you. Keep them in place while the domain is connected, and compare them before correcting DNS.</p>
+{% for group in page.record_groups %}
+<div class="mt-3 rounded-control border border-line bg-surface-2 p-4">
+<h4 class="home-subheading">{{ group.title }}</h4>
+<ul class="mt-2 list-none space-y-2 p-0">
+{% for record in group.records %}
+<li class="rounded-control border border-line bg-surface p-3">
+<p class="text-xs text-muted">{{ record.type }} · <span class="break-all font-code text-ink">{{ record.name }}</span>{% if record.ttl %} · TTL {{ record.ttl }}{% endif %}{% if record.proxy and page.provider_is_cloudflare %} · {{ record.proxy }}{% endif %}</p>
+<p class="mt-1 break-all font-code text-xs text-inksoft">{{ record.full_name }}</p>
+<p class="mt-1 break-all font-code text-sm text-ink">{{ record.value }}</p>
+</li>
+{% endfor %}
+</ul>
+</div>
+{% endfor %}
+</details>
+{% endif %}
+{% endif %}
+
+<p class="mt-5 border-t border-line pt-4 text-sm leading-relaxed text-muted">Easley keeps ownership, certificate, routing and app availability as separate checks. If you need help these instructions do not cover, contact your Easley operator. Do not share DNS account credentials or provider API tokens.</p>
+</details>
+</section>
+{% include "partials/copy_script.html" %}
+{% if page.auto_progress %}<script src="{{ chrome.asset_base_url }}/static/domain-progress.js?v={{ asset_version }}" defer></script>{% endif %}
+{% endblock %}

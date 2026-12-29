@@ -1,0 +1,19 @@
+[Unit]
+Description=Send Easley storage capacity alerts to Telegram
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+StateDirectory=easley-capacity-alerts
+StateDirectoryMode=0700
+LoadCredential=telegram.json:/etc/easley/capacity-alerts-telegram.json
+ExecStart=/usr/local/bin/easley capacity-alerts -env /etc/easley/easley.env -credentials %d/telegram.json
+TimeoutStartSec=75s
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only

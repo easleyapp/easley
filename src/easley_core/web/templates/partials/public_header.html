@@ -1,0 +1,56 @@
+{% set ja = chrome.lang == 'ja' %}
+<header id="top" data-public-header class="sticky top-0 z-50 transition-[background-color,box-shadow] duration-300">
+<div class="mx-auto flex h-[68px] max-w-[1120px] items-center justify-between px-6">
+<a href="{% if ja %}/ja{% else %}/{% endif %}" aria-label="{% if ja %}Easley ホーム{% else %}Easley home{% endif %}" class="flex items-center gap-2.5 text-[13px] font-semibold tracking-[0.14em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+<span class="grid h-[26px] w-[26px] place-items-center rounded-lg bg-btn font-display text-[15px] font-semibold text-btn-ink" aria-hidden="true">E</span>EASLEY
+</a>
+<nav aria-label="{% if ja %}メインナビゲーション{% else %}Main{% endif %}" class="hidden items-center gap-5 text-sm text-inksoft min-[1000px]:flex">
+<a href="/pricing"{% if ja %} lang="en"{% endif %} class="transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">{% if ja %}料金（英語）{% else %}Pricing{% endif %}</a>
+<a href="{% if ja %}/ja{% else %}/{% endif %}#faq" class="transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">{% if ja %}よくある質問{% else %}FAQ{% endif %}</a>
+<a href="/it"{% if ja %} lang="en"{% endif %} class="transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">{% if ja %}IT部門の方へ（英語）{% else %}For IT teams{% endif %}</a>
+<a href="{% if ja %}/{% else %}/ja{% endif %}" lang="{% if ja %}en{% else %}ja{% endif %}" hreflang="{% if ja %}en{% else %}ja{% endif %}" rel="alternate" class="transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">{% if ja %}English{% else %}日本語{% endif %}</a>
+<a href="{% if chrome.signed_in %}/dashboard/{% else %}/login{% endif %}" class="transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">{% if ja %}{% if chrome.signed_in %}ダッシュボード（英語）{% else %}ログイン（英語）{% endif %}{% else %}{% if chrome.signed_in %}Dashboard{% else %}Sign in{% endif %}{% endif %}</a>
+{% include "partials/theme_toggle.html" %}
+</nav>
+<div class="flex items-center gap-2 min-[1000px]:hidden">
+{% include "partials/theme_toggle.html" %}
+<button id="nav-menu-button" type="button" aria-expanded="false" aria-controls="nav-menu" data-label-open="{% if ja %}メニュー{% else %}Menu{% endif %}" data-label-close="{% if ja %}閉じる{% else %}Close{% endif %}" class="rounded-[9px] border border-line-strong px-3 py-1.5 text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">{% if ja %}メニュー{% else %}Menu{% endif %}</button>
+</div>
+</div>
+<nav id="nav-menu" hidden aria-label="{% if ja %}メインメニュー{% else %}Main menu{% endif %}" class="border-b border-line bg-canvas px-6 pb-[18px] pt-2 min-[1000px]:hidden">
+<ul class="grid list-none gap-1 p-0 text-sm">
+<li><a href="/pricing"{% if ja %} lang="en"{% endif %} class="block border-b border-line py-2.5 text-inksoft transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink">{% if ja %}料金（英語）{% else %}Pricing{% endif %}</a></li>
+<li><a href="{% if ja %}/ja{% else %}/{% endif %}#faq" class="block border-b border-line py-2.5 text-inksoft transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink">{% if ja %}よくある質問{% else %}FAQ{% endif %}</a></li>
+<li><a href="/it"{% if ja %} lang="en"{% endif %} class="block border-b border-line py-2.5 text-inksoft transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink">{% if ja %}IT部門の方へ（英語）{% else %}For IT teams{% endif %}</a></li>
+<li><a href="{% if ja %}/{% else %}/ja{% endif %}" lang="{% if ja %}en{% else %}ja{% endif %}" hreflang="{% if ja %}en{% else %}ja{% endif %}" rel="alternate" class="block border-b border-line py-2.5 text-inksoft transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink">{% if ja %}English{% else %}日本語{% endif %}</a></li>
+<li><a href="{% if chrome.signed_in %}/dashboard/{% else %}/login{% endif %}" class="block py-2.5 text-inksoft transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink">{% if ja %}{% if chrome.signed_in %}ダッシュボード（英語）{% else %}ログイン（英語）{% endif %}{% else %}{% if chrome.signed_in %}Dashboard{% else %}Sign in{% endif %}{% endif %}</a></li>
+</ul>
+</nav>
+</header>
+<script>
+(function () {
+  var header = document.querySelector('[data-public-header]');
+  if (!header) { return; }
+  var onScroll = function () { header.classList.toggle('scrolled', window.scrollY > 8); };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  var button = header.querySelector('#nav-menu-button');
+  var menu = header.querySelector('#nav-menu');
+  if (button && menu) {
+    button.addEventListener('click', function () {
+      var open = menu.hasAttribute('hidden');
+      if (open) { menu.removeAttribute('hidden'); } else { menu.setAttribute('hidden', ''); }
+      button.setAttribute('aria-expanded', String(open));
+      button.textContent = button.getAttribute(open ? 'data-label-close' : 'data-label-open');
+    });
+    menu.querySelectorAll('a').forEach(function (link) {
+      link.addEventListener('click', function () {
+        menu.setAttribute('hidden', '');
+        button.setAttribute('aria-expanded', 'false');
+        button.textContent = button.getAttribute('data-label-open');
+      });
+    });
+  }
+})();
+</script>

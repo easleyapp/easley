@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% set landing_fonts = true %}
+{% block content %}
+<div class="grid lg:grid-cols-4">
+<section class="ui-card min-w-0 p-5 sm:p-6 lg:col-span-2 lg:col-start-2" aria-labelledby="signup-error-title">
+<h1 id="signup-error-title" class="dashboard-title">Signup couldn’t continue.</h1>
+<p class="ui-alert mt-4 bg-warning-soft text-warning" role="alert">{{ page.message }}</p>
+<div class="ui-form-actions">
+<a href="{{ page.sign_in_url }}" class="ui-btn ui-btn-secondary">Sign in</a>
+<a href="{{ page.restart_url }}" class="ui-btn">Start signup again</a>
+</div>
+</section>
+</div>
+{% endblock %}

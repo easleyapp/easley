@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "partials/workspace_header.html" import workspace_header with context %}
+{% from "partials/form_controls.html" import select_field %}
+{% from "partials/app_domain_steps.html" import domain_steps %}
+{% set landing_fonts = true %}
+{% block content %}
+<section class="mb-12" aria-labelledby="domain-title">
+{% call workspace_header(page.app.name, [(page.workspace_name, '/workspace/domains')]) %}
+<h1 id="domain-title" class="workspace-title">Use your own domain</h1>
+<p class="mt-2 text-sm">Let people open {{ page.app.name }} at an address you own. It keeps its Easley address, too.</p>
+{% endcall %}
+{{ domain_steps(1) }}
+
+<div class="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+{% if not page.workspace_allowed %}
+<div class="ui-card min-w-0 p-5 sm:p-6" role="status">
+<h2 class="home-subheading">Custom domains are turned off for this workspace.</h2>
+{% if page.error %}<p class="ui-alert mt-3 bg-warning-soft text-warning" role="alert">{{ page.error }}</p>{% else %}<p class="mt-2 text-sm leading-relaxed marketing-secondary">Ask an installation administrator to turn them on before adding a custom domain. Your app keeps its Easley address.</p>{% endif %}
+<a href="/dashboard/" class="ui-btn ui-btn-secondary mt-4">Back to your dashboard</a>
+</div>
+{% else %}
+<form method="post" action="{{ page.href }}" class="ui-card min-w-0 p-5 sm:p-6">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="request_id" value="{{ page.request_id }}">
+<label for="domain-name" class="ui-label">Web address</label>
+<input id="domain-name" name="domain" value="{{ page.hostname }}" required maxlength="253" placeholder="www.example.com" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="domain-name-help{% if page.error %} domain-error{% endif %}"{% if page.error %} aria-invalid="true"{% endif %} class="ui-field font-code">
+<p id="domain-name-help" class="ui-hint">Enter the exact address people will use, such as www.example.com or shop.example.com.</p>
+{% if page.error %}
+<div id="domain-error" class="ui-alert mt-3 bg-danger-soft text-danger" role="alert">
+<p>{{ page.error }}</p>
+{% if page.contact_support %}<p class="mt-2 text-sm">If this address is yours, ask the Easley operator for this installation to check its registration.</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="mt-5">
+<label for="domain-provider" class="ui-label">Where your domain is managed</label>
+{% call select_field() %}
+<select id="domain-provider" name="dns_provider" aria-describedby="domain-provider-help" class="ui-field">
+<option value="auto"{% if page.provider_choice == 'auto' %} selected{% endif %}>{% if page.detected_provider and page.detected_provider not in ('other', 'unsure') %}Detected: {{ page.provider_labels[page.detected_provider] }}{% else %}Detect from nameservers{% endif %}</option>
+{% for key, label in page.provider_labels.items() %}
+<option value="{{ key }}"{% if page.provider_choice == key %} selected{% endif %}>{{ label }}</option>
+{% endfor %}
+</select>
+{% endcall %}
+<p id="domain-provider-help" class="ui-hint">Choose where you edit DNS records. This may be different from where you bought the domain.</p>
+</div>
+
+{% if page.needs_subdomain %}
+<div class="ui-alert mt-5 bg-warning-soft text-warning" role="status">
+<p class="font-semibold">Easley needs a subdomain with GoDaddy DNS.</p>
+<p class="mt-1">Use www.{{ page.hostname }} or another subdomain. If you need to use the root address directly, use a DNS provider that supports CNAME flattening or ALIAS records.</p>
+<button type="submit" name="action" value="www" class="ui-btn mt-3">Use www.{{ page.hostname }}</button>
+</div>
+{% elif page.zone %}
+<ul class="mt-5 divide-y divide-line rounded-control bg-surface-2 px-4 text-sm">
+<li class="py-3"><strong>{% if page.routing_state == 'in_use' %}This address has website records{% elif page.routing_state == 'empty' %}No website records found{% else %}We couldn’t confirm the current website records{% endif %}</strong>
+<p class="text-inksoft">{% if page.routing_state == 'empty' %}Check for existing records in your DNS editor before you add the records Easley shows.{% else %}We’ll ask before you switch traffic to {{ page.app.name }}.{% endif %}</p></li>
+<li class="py-3"><strong>Your email records stay in place</strong><p class="text-inksoft">Leave email settings and unrelated records as they are.</p></li>
+<li class="py-3"><strong>Who can open the app stays the same</strong><p class="text-inksoft">{{ page.app.access_label }}</p></li>
+</ul>
+{% endif %}
+
+<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+<p class="text-sm text-inksoft">No domain yet? <a href="https://www.cloudflare.com/products/registrar/" class="font-medium text-ink underline underline-offset-4">Get one at Cloudflare</a>.</p>
+<div class="flex flex-wrap gap-2">
+<a href="/dashboard/" class="ui-btn ui-btn-secondary">Cancel</a>
+{% if page.zone and not page.needs_subdomain %}
+<button type="submit" name="action" value="continue" class="ui-btn">Continue</button>
+{% else %}
+<button type="submit" name="action" value="check" class="ui-btn">Check address</button>
+{% endif %}
+</div>
+</div>
+</form>
+{% endif %}
+
+<aside class="ui-card p-5">
+<h2 class="home-subheading">What happens next</h2>
+<ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-inksoft">
+<li>Add the records we show at your DNS provider.</li>
+<li>Easley checks the records and sets up HTTPS.</li>
+<li>Open your app at its new address when it’s ready.</li>
+</ol>
+<p class="mt-4 text-sm text-inksoft">After you continue, your progress is saved so you can come back later.</p>
+{% if not page.provisioning_available %}<p class="ui-alert mt-4 bg-warning-soft text-warning">You can verify the address now. Your Easley operator must finish hosting setup before you can connect it.</p>{% endif %}
+</aside>
+</div>
+</section>
+{% endblock %}

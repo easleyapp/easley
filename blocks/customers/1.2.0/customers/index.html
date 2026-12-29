@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Customers</title>
+<link rel="stylesheet" href="customers.css">
+<link rel="stylesheet" href="directory.css">
+</head>
+<body>
+<div class="crm" id="crm-root">
+  <header class="crm-nav">
+    <div class="crm-nav-inner">
+      <a class="crm-brand" href="./">
+        <span class="crm-brand-mark" aria-hidden="true">C</span>
+        <span>Customers</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="crm-app">
+    <header class="crm-topbar">
+      <div class="crm-heading">
+        <p class="crm-section-label">Workspace directory</p>
+        <h1>Customers</h1>
+        <p class="crm-muted">People, companies and sales deals</p>
+      </div>
+      <button id="new-entry" class="crm-btn crm-btn-primary" type="button">New person</button>
+    </header>
+
+    <div class="crm-toolbar">
+      <div class="crm-tabs" role="tablist" aria-label="Customers view">
+        <button id="tab-people" class="crm-tab" type="button" role="tab" aria-selected="true" aria-controls="records-panel" data-view="people">People</button>
+        <button id="tab-companies" class="crm-tab" type="button" role="tab" aria-selected="false" aria-controls="records-panel" data-view="companies">Companies</button>
+        <button id="tab-deals" class="crm-tab" type="button" role="tab" aria-selected="false" aria-controls="records-panel" data-view="deals">Deals</button>
+      </div>
+    </div>
+
+    <div id="stage-filter" class="crm-tabs crm-stage-tabs" role="group" aria-label="Filter deals by stage" hidden>
+      <button class="crm-tab" type="button" aria-pressed="true" data-stage="">All</button>
+      <button class="crm-tab" type="button" aria-pressed="false" data-stage="new">New</button>
+      <button class="crm-tab" type="button" aria-pressed="false" data-stage="in_progress">In progress</button>
+      <button class="crm-tab" type="button" aria-pressed="false" data-stage="won">Won</button>
+      <button class="crm-tab" type="button" aria-pressed="false" data-stage="lost">Lost</button>
+    </div>
+
+    <div class="crm-layout">
+      <section class="crm-panel crm-list-panel" aria-label="Customers list">
+        <div id="records-panel" class="crm-list-body" role="tabpanel" aria-labelledby="tab-people">
+          <ul id="records" class="crm-records" aria-label="People"></ul>
+          <p id="list-status" class="crm-status crm-muted" role="status"></p>
+          <div class="crm-list-actions">
+            <button id="load-more" class="crm-btn crm-btn-secondary" type="button" hidden>Load more</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="detail" class="crm-panel crm-detail" aria-label="Customer details">
+        <p class="crm-empty">Select a person, company or deal to see details.</p>
+      </section>
+    </div>
+  </main>
+</div>
+
+<dialog id="directory-dialog" class="crm-dialog" aria-labelledby="directory-title">
+  <form id="directory-form" class="crm-form">
+    <h2 id="directory-title">New person</h2>
+    <div class="crm-field">
+      <label for="directory-name">Name</label>
+      <input id="directory-name" name="name" maxlength="200" autocomplete="name" required>
+    </div>
+    <div class="crm-field">
+      <label for="directory-email">Email</label>
+      <input id="directory-email" name="email" type="email" maxlength="254" autocomplete="email">
+    </div>
+    <div class="crm-field">
+      <label for="directory-phone">Phone</label>
+      <input id="directory-phone" name="phone" type="tel" maxlength="64" autocomplete="tel">
+    </div>
+    <div id="directory-company-label" class="crm-field">
+      <label for="directory-company">Company</label>
+      <select id="directory-company">
+        <option value="">No company</option>
+      </select>
+      <button id="directory-company-more" class="crm-btn crm-btn-quiet" type="button" hidden>Load more companies</button>
+      <p id="directory-company-note" class="crm-hint" hidden></p>
+    </div>
+    <p id="directory-error" class="crm-error" role="alert"></p>
+    <div class="crm-dialog-actions">
+      <button id="directory-cancel" class="crm-btn crm-btn-secondary" type="button">Cancel</button>
+      <button id="directory-save" class="crm-btn crm-btn-primary" type="submit">Create person</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="deal-dialog" class="crm-dialog" aria-labelledby="deal-dialog-title">
+  <form id="deal-form" class="crm-form">
+    <h2 id="deal-dialog-title">New deal</h2>
+    <div class="crm-field">
+      <label for="deal-title">Title</label>
+      <input id="deal-title" name="title" maxlength="200" required>
+    </div>
+    <div class="crm-field">
+      <label for="deal-contact">Contact</label>
+      <select id="deal-contact" name="contact_id" required>
+        <option value="">Choose a contact</option>
+      </select>
+      <button id="deal-contact-more" class="crm-btn crm-btn-quiet" type="button" hidden>Load more contacts</button>
+    </div>
+    <div class="crm-field">
+      <label for="deal-stage">Stage</label>
+      <select id="deal-stage" name="stage">
+        <option value="new">New</option>
+        <option value="in_progress">In progress</option>
+        <option value="won">Won</option>
+        <option value="lost">Lost</option>
+      </select>
+    </div>
+    <div class="crm-field">
+      <label for="deal-note">Note</label>
+      <textarea id="deal-note" name="note" rows="4" maxlength="4096"></textarea>
+    </div>
+    <p id="deal-error" class="crm-error" role="alert"></p>
+    <div class="crm-dialog-actions">
+      <button id="deal-cancel" class="crm-btn crm-btn-secondary" type="button">Cancel</button>
+      <button id="deal-create" class="crm-btn crm-btn-primary" type="submit">Create deal</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="../workspace-api.js"></script>
+<script src="customers.js"></script>
+</body>
+</html>

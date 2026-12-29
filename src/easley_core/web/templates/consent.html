@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% set landing_fonts = true %}
+{% block content %}
+<div class="grid lg:grid-cols-4">
+<section class="min-w-0 lg:col-span-2 lg:col-start-2" aria-labelledby="consent-title">
+<h1 id="consent-title" class="text-center font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">Verify it's you.</h1>
+<div class="ui-card mt-6 p-5 sm:p-6">
+<p class="text-sm leading-relaxed marketing-secondary">For your security, confirm this connection request. Approve only if you recognize the account and workspace below.</p>
+
+<dl class="mt-5 divide-y divide-line border-y border-line">
+<div class="flex items-start gap-3 py-3">
+<span aria-hidden="true" class="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-surface-2 text-inksoft">
+<!-- Feather 4.29.2 user icon. Copyright (c) 2013-2023 Cole Bemis.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+</span>
+<div class="min-w-0">
+<dt class="text-sm font-semibold text-ink">Account</dt>
+<dd class="break-all text-sm marketing-secondary">{{ page.email }}</dd>
+</div>
+</div>
+<div class="flex items-start gap-3 py-3">
+<span aria-hidden="true" class="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-surface-2 text-inksoft">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"></path><path d="M16 9h2a2 2 0 0 1 2 2v10"></path><path d="M8 7h4M8 11h4M8 15h4"></path><path d="M9 21v-3h2v3"></path></svg>
+</span>
+<div class="min-w-0">
+<dt class="text-sm font-semibold text-ink">Workspace</dt>
+<dd class="break-all text-sm marketing-secondary">{{ page.workspace_name }}</dd>
+</div>
+</div>
+<div class="flex items-start gap-3 py-3">
+<span aria-hidden="true" class="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-surface-2 text-inksoft">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l1.42-1.41a5 5 0 1 0-7.07-7.07l-1.22 1.21"></path><path d="M14 11a5 5 0 0 0-7.07 0l-1.42 1.41a5 5 0 1 0 7.07 7.07l1.21-1.21"></path></svg>
+</span>
+<div class="min-w-0">
+<dt class="text-sm font-semibold text-ink">Requested by</dt>
+<dd class="break-all text-sm marketing-secondary">{{ page.client_name }}{% if page.client_origin %} · {{ page.client_origin }}{% endif %}</dd>
+{% if page.local_client %}<p class="mt-1 text-xs text-muted">This client runs on your device and receives the approval on its loopback address.</p>{% elif page.web_client %}<p class="mt-1 text-xs text-muted">This web client returns you to its site after you approve.</p>{% endif %}
+</div>
+</div>
+</dl>
+
+<p class="mt-4 text-xs leading-relaxed text-muted">{% if page.scope_note %}<span class="font-semibold text-ink">{{ page.scope_label }}.</span> {{ page.scope_note }}{% else %}This client can read this workspace's apps and source, create and update apps you own, change their visibility, start, stop, retry or permanently delete them, and use workspace apps, including runtime write requests. It cannot act as an operator or access another workspace.{% endif %}</p>
+
+<form method="post" action="/oauth/authorize" class="mt-5">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="request_id" value="{{ page.request_id }}">
+<button type="submit" name="decision" value="allow" class="ui-btn w-full">Approve sign-in</button>
+<button type="submit" name="decision" value="deny" class="ui-btn ui-btn-secondary mt-3 w-full">I don't recognize this account</button>
+</form>
+</div>
+
+<p class="mt-4 text-center text-sm marketing-secondary">You can remove Easley from this client at any time.</p>
+</section>
+</div>
+{% endblock %}

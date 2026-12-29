@@ -1,0 +1,12 @@
+[Unit]
+Description=Easley daily online backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/local/bin/easley backup -env /etc/easley/easley.env -out /var/backups/easley
+NoNewPrivileges=true
+PrivateTmp=true

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% set landing_fonts = true %}
+{% block content %}
+<div class="grid lg:grid-cols-4">
+<section class="min-w-0 lg:col-span-2 lg:col-start-2" aria-labelledby="remove-member-title">
+<nav aria-label="Breadcrumb" class="mb-5 flex flex-wrap items-center gap-2 text-sm text-muted">
+<a href="{{ page.back_url }}" class="font-medium text-inksoft underline underline-offset-4 hover:text-ink">Back to {{ page.workspace_name }}</a>
+</nav>
+<h1 id="remove-member-title" class="break-words font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">Are you sure you want to remove {{ page.member_email }}?</h1>
+<div class="ui-card mt-6 p-5 sm:p-6">
+<ul class="list-disc space-y-2 pl-5 text-sm leading-relaxed marketing-secondary">
+<li>Their account is signed out.</li>
+<li>They lose access to this workspace and its private apps.</li>
+{% if page.apps and page.recipients %}
+<li>Their apps move to {% if page.default_recipient_id %}<strong>{{ page.default_recipient_email }}</strong>{% else %}the person you select{% endif %} and keep their web addresses.
+<ul class="mt-1 list-disc pl-5">
+{% for name in page.apps %}<li>{{ name }}</li>{% endfor %}
+</ul>
+</li>
+{% endif %}
+</ul>
+{% if page.error %}<p role="alert" class="ui-alert mt-4 bg-danger-soft text-danger">{{ page.error }}</p>{% endif %}
+{% if page.can_remove %}
+<form method="post" action="{{ page.action_url }}" class="mt-5 grid gap-4">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="expected_apps" value="{{ page.expected_apps }}">
+{% if page.default_recipient_id %}
+<input type="hidden" name="recipient_id" value="{{ page.default_recipient_id }}">
+{% elif page.apps %}
+<label for="remove-member-recipient" class="ui-label">Move apps to</label>
+<select id="remove-member-recipient" name="recipient_id" required class="ui-field">
+<option value="" selected disabled>Choose a member</option>
+{% for recipient in page.recipients %}
+<option value="{{ recipient.id }}">{{ recipient.email }}</option>
+{% endfor %}
+</select>
+{% endif %}
+<div class="ui-form-actions">
+<a href="{{ page.back_url }}" class="ui-btn ui-btn-secondary">Cancel</a>
+<button type="submit" class="ui-btn ui-btn-danger">Remove member</button>
+</div>
+</form>
+{% else %}
+<p class="mt-4 text-sm marketing-secondary">There is no active member who can receive their apps.</p>
+<div class="ui-form-actions">
+<a href="{{ page.back_url }}" class="ui-btn ui-btn-secondary">Cancel</a>
+</div>
+{% endif %}
+</div>
+</section>
+</div>
+{% endblock %}

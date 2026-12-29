@@ -1,0 +1,30 @@
+<div class="mt-9 grid gap-4 md:grid-cols-3">
+  {% for name, price, billing_period, description, features in [
+    ('Free beta', '$0', none, 'Free during and after the beta', ['3 apps', '3 members, including you', 'A web address for every app', 'Private to your team', '14-day audit view and manual export']),
+    ('Team', '$39.99', 'per month', 'For teams running their business on Easley', ['10 apps', 'Up to 50 users', 'Custom domain support', 'VPN support', 'Region choice for your data', 'Everything in Free']),
+    ('Enterprise', none, none, 'For companies with more than 50 users', ['Single sign-on', 'Automated audit export', 'Private cloud or on-premises hosting', 'Everything in Team'])
+  ] %}
+  <article class="home-panel flex flex-col items-start">
+    <div class="flex w-full flex-wrap items-center justify-between gap-2">
+      <h3 class="home-subheading">{{ name }}</h3>
+      {% if loop.first %}
+      <span class="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-ink">Available now</span>
+      {% else %}
+      <span class="rounded-md bg-surface-2 px-2 py-1 text-xs font-semibold marketing-secondary">Coming soon</span>
+      {% endif %}
+    </div>
+    <p class="mt-2 font-display text-4xl leading-tight tracking-tight">
+      {% if price %}
+        {{ price }}{% if billing_period %} <span class="inline-block font-sans text-base tracking-normal marketing-secondary">{{ billing_period }}</span>{% endif %}
+      {% else %}
+        <span class="text-ink">Ask your operator</span>
+      {% endif %}
+    </p>
+    <p class="mt-1 text-sm marketing-secondary">{{ description }}</p>
+    <ul class="my-4 grid w-full gap-2 border-t border-line pt-4 text-sm">
+      {% for feature in features %}<li class="flex gap-2"><span aria-hidden="true" class="home-tick">✓</span>{{ feature }}</li>{% endfor %}
+    </ul>
+    {% if loop.first %}<div class="mt-auto">{% include "partials/marketing_start.html" %}</div>{% endif %}
+  </article>
+  {% endfor %}
+</div>

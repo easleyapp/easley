@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "partials/workspace_header.html" import workspace_header with context %}
+{% from "partials/form_controls.html" import select_field %}
+{% set landing_fonts = true %}
+{% block content %}
+<section aria-labelledby="activity-title">
+{% call workspace_header('Activity Log') %}
+<h1 id="activity-title" class="workspace-title">Activity Log</h1>
+{% endcall %}
+
+<form method="get" action="/activity" class="ui-card my-6 grid gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-6" aria-label="Filter activity">
+<div class="lg:col-span-2">
+<label for="activity-app" class="ui-label">App</label>
+<input id="activity-app" name="app" type="text" value="{{ page.filter.app }}" placeholder="all apps, go/dashboard or calc" class="ui-field">
+</div>
+<div>
+<label for="activity-event" class="ui-label">Event</label>
+{% call select_field() %}
+<select id="activity-event" name="event" class="ui-field">
+<option value="">All events</option>
+<option value="request"{% if page.filter.event == 'request' %} selected{% endif %}>Requests</option>
+<option value="visibility"{% if page.filter.event == 'visibility' %} selected{% endif %}>Visibility changes</option>
+</select>
+{% endcall %}
+</div>
+<div>
+<label for="activity-status" class="ui-label">Status</label>
+{% call select_field() %}
+<select id="activity-status" name="status" class="ui-field">
+<option value="">Any status</option>
+<option value="2xx"{% if page.filter.status == '2xx' %} selected{% endif %}>2xx</option>
+<option value="3xx"{% if page.filter.status == '3xx' %} selected{% endif %}>3xx</option>
+<option value="4xx"{% if page.filter.status == '4xx' %} selected{% endif %}>4xx</option>
+<option value="5xx"{% if page.filter.status == '5xx' %} selected{% endif %}>5xx</option>
+</select>
+{% endcall %}
+</div>
+<div>
+<label for="activity-from" class="ui-label">From (UTC)</label>
+<input id="activity-from" name="from" type="date" value="{{ page.filter.from_ }}" class="ui-field">
+</div>
+<div>
+<label for="activity-to" class="ui-label">To (UTC)</label>
+<input id="activity-to" name="to" type="date" value="{{ page.filter.to }}" class="ui-field">
+</div>
+<div class="ui-form-actions mt-0 sm:col-span-2 lg:col-span-6">
+<a href="/activity" class="ui-btn ui-btn-secondary">Clear</a>
+<button type="submit" class="ui-btn">Apply filters</button>
+</div>
+</form>
+
+{% if page.empty %}
+<div class="ui-card border-dashed p-6">
+<p class="text-lg leading-relaxed text-inksoft">No activity matches these filters yet.</p>
+</div>
+{% else %}
+<div class="ui-card overflow-x-auto">
+<table class="w-full min-w-[48rem] border-collapse text-left text-sm">
+<thead class="border-b border-line bg-surface-2 text-sm text-inksoft">
+<tr>
+<th scope="col" class="px-4 py-3 font-medium">Time</th>
+<th scope="col" class="px-4 py-3 font-medium">Actor</th>
+<th scope="col" class="px-4 py-3 font-medium">App</th>
+<th scope="col" class="px-4 py-3 font-medium">Auth</th>
+<th scope="col" class="px-4 py-3 font-medium">Method</th>
+<th scope="col" class="px-4 py-3 font-medium">Path</th>
+<th scope="col" class="px-4 py-3 font-medium">Status</th>
+<th scope="col" class="px-4 py-3 font-medium">Duration</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-line">
+{% for row in page.rows %}
+<tr class="align-top transition-colors hover:bg-surface-2">
+<td class="whitespace-nowrap px-4 py-3 font-code text-xs text-muted">{{ row.time }}</td>
+<td class="break-all px-4 py-3 text-ink">{{ row.actor }}</td>
+<td class="px-4 py-3"><span class="font-medium text-ink">{{ row.app }}</span></td>
+{% if row.visibility %}
+<td colspan="5" class="px-4 py-3 text-inksoft">{{ row.detail }}</td>
+{% else %}
+<td class="px-4 py-3 text-muted">{{ row.auth }}</td>
+<td class="px-4 py-3 font-code text-xs text-ink">{{ row.method }}</td>
+<td class="break-all px-4 py-3 font-code text-xs text-ink">{{ row.path }}</td>
+<td class="px-4 py-3 text-inksoft">{{ row.status }}</td>
+<td class="whitespace-nowrap px-4 py-3 font-code text-xs text-muted">{{ row.duration }}</td>
+{% endif %}
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if page.older_url %}
+<div class="mt-4">
+<a href="{{ page.older_url }}" class="ui-btn ui-btn-secondary">Older</a>
+</div>
+{% endif %}
+{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% from "partials/form_controls.html" import select_field %}
+<form method="post" action="{{ page.href }}/prepare" class="mt-4 border-t border-line pt-4">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<label for="domain-app" class="ui-label">Choose an app you created</label>
+{% call select_field() %}
+<select id="domain-app" name="app_id" class="ui-field" aria-describedby="domain-app-help" required>
+{% for app in page.eligible_apps %}<option value="{{ app.id }}"{% if page.app and page.app.id == app.id %} selected{% endif %}>{{ app.name }} · {% if app.public %}Public{% else %}Private{% endif %} · {{ app.availability_label }}</option>{% endfor %}
+</select>
+{% endcall %}
+<p id="domain-app-help" class="ui-hint">Preparing a connection starts HTTPS setup. It does not change your current website or make a private app public.</p>
+<button type="submit" class="ui-btn mt-3 min-h-[44px] px-5 py-2.5 text-sm">Prepare connection</button>
+</form>

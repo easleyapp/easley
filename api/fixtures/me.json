@@ -1,0 +1,17 @@
+{
+  "user": {
+    "email": "creator@example.com"
+  },
+  "workspace": {
+    "id": "42",
+    "kind": "domain",
+    "name": "example.com",
+    "domain": "example.com",
+    "host": "example-com"
+  },
+  "auth": {
+    "audience": "https://control.example.com/api",
+    "scope": "apps:read",
+    "expires_at": "2026-10-30T12:00:00Z"
+  }
+}

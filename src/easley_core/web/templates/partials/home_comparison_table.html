@@ -1,0 +1,61 @@
+<section class="preview-shell home-section" aria-labelledby="how-easley-compares">
+  <h2 id="how-easley-compares" class="home-heading">How Easley compares</h2>
+  <p class="mt-4 text-center text-sm text-gray-700 preview-night:text-gray-300 md:hidden">Swipe or scroll the table to see all options.</p>
+  <div role="region" aria-labelledby="how-easley-compares" tabindex="0" class="mt-5 overflow-x-auto rounded-[20px] border border-line bg-surface shadow-card md:mt-8">
+    <table aria-label="App building and hosting options" class="w-full min-w-[680px] table-fixed text-sm leading-snug [&_th]:px-3 [&_td]:px-3">
+      <colgroup>
+        <col class="w-[31%]">
+        <col class="w-[18%]">
+        <col span="3" class="w-[17%]">
+      </colgroup>
+      <thead class="border-b border-line">
+        <tr class="[&>th]:py-3">
+          <th scope="col"><span class="sr-only">Feature</span></th>
+          <th scope="col" class="bg-accent text-accent-ink">
+            <span class="inline-flex items-center gap-2 font-display text-lg font-medium"><span aria-hidden="true" class="grid size-5 place-items-center rounded-md bg-home-charcoal text-sm text-home-cream">E</span> Easley</span>
+          </th>
+          <th scope="col">No-code builders</th>
+          <th scope="col">AI app builders</th>
+          <th scope="col">Build it yourself</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {% for feature, options in [
+          ('Starts from a working customer management app', [('yes', 'Ready-made'), ('varies', 'Templates'), ('no', 'Starts empty'), ('no', 'From scratch')]),
+          ('Change anything by asking your AI', [('yes', ''), ('varies', 'Within limits'), ('yes', ''), ('yes', '')]),
+          ('Use your existing AI agent', [('yes', 'Claude Code, ChatGPT and more'), ('no', 'Their own AI'), ('no', 'Built-in credits'), ('yes', '')]),
+          ('Core tools kept up to date for you', [('yes', 'Built-in services'), ('varies', 'You maintain workflows'), ('no', 'You maintain the code'), ('no', 'You maintain the code')]),
+          ('Host any project, even static sites', [('yes', 'Apps, code or static sites'), ('varies', 'Their apps only'), ('varies', 'Their own projects'), ('yes', '')]),
+          ('No AWS or Google Cloud to manage', [('yes', ''), ('yes', ''), ('yes', ''), ('no', 'You set it up')]),
+          ('Data residency', [('yes', 'One hosting region today. Region choice planned for paid plans.'), ('varies', 'Depends on provider and plan'), ('varies', 'Region choice on some platforms'), ('yes', 'You choose where to host')]),
+          ('Open source', [
+            ('yes', 'AGPL-3.0-only platform source') if source_url else ('varies', 'Ask the operator for source'),
+            ('varies', 'Some builders are open source'),
+            ('varies', 'Some offer open-source editions'),
+            ('yes', 'You can open-source your app')
+          ])
+        ] %}
+        <tr>
+          <th scope="row" class="py-3 text-left font-semibold">{{ feature }}</th>
+          {% for status, note in options %}
+          <td class="py-2.5 text-center{% if loop.first %} bg-accent/40{% endif %}">
+            {% if status == 'yes' %}
+            <span aria-hidden="true" class="mx-auto grid size-5 place-items-center rounded-full font-semibold {% if loop.first %}bg-home-charcoal text-home-lime{% else %}bg-success-soft text-success{% endif %}">✓</span>
+            <span class="sr-only">Yes.</span>
+            {% elif status in ('varies', 'planned') %}
+            <span aria-hidden="true" class="mx-auto grid size-5 place-items-center rounded-full bg-warning-soft font-semibold text-warning">~</span>
+            <span class="{% if status == 'varies' %}sr-only{% else %}mt-0.5 block font-medium{% endif %}">{% if status == 'planned' %}Planned{% else %}Varies.{% endif %}</span>
+            {% else %}
+            <span aria-hidden="true" class="mx-auto grid size-5 place-items-center rounded-full bg-surface-2 font-semibold text-gray-700 preview-night:text-gray-300">×</span>
+            <span class="sr-only">No.</span>
+            {% endif %}
+            {% if note %}<span class="mt-0.5 block text-sm text-gray-700 preview-night:text-gray-300">{{ note }}</span>{% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-4 text-center text-sm marketing-secondary">Open-source examples: Appsmith and Bolt.</p>
+</section>

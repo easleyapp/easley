@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "version_conflict",
+    "message": "The app source changed. Read the current source and start a new submission.",
+    "retryable": false,
+    "request_id": "req_0123456789abcdef0123456789abcdef"
+  }
+}

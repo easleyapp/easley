@@ -1,0 +1,48 @@
+{% macro domain_steps(current, complete=false) %}
+<ol class="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm" aria-label="Domain setup progress">
+{% for label in ('Choose address', 'Update DNS', 'Go live') %}
+<li class="flex items-center gap-2 {% if current == loop.index %}font-semibold text-ink{% else %}text-inksoft{% endif %}"{% if current == loop.index and not complete %} aria-current="step"{% endif %}>
+<span class="grid size-6 shrink-0 place-items-center rounded-full border text-xs {% if complete or loop.index < current %}border-transparent bg-success-soft text-success{% elif loop.index == current %}border-transparent bg-btn text-btn-ink{% else %}border-line-strong{% endif %}" aria-hidden="true">{% if complete or loop.index < current %}✓{% else %}{{ loop.index }}{% endif %}</span>
+<span>{% if complete or loop.index < current %}<span class="sr-only">Complete: </span>{% endif %}{{ label }}</span>
+</li>
+{% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro record_table(records, suffix) %}
+<ul class="mt-4 divide-y divide-line rounded-control border border-line bg-surface">
+{% for record in records %}
+{% set key = suffix ~ '-' ~ loop.index %}
+<li class="grid min-w-0 gap-3 p-3 text-sm sm:grid-cols-[minmax(7rem,1fr)_minmax(0,1.5fr)_minmax(0,2fr)] sm:p-4">
+<div><span class="font-semibold">{{ record.type }}</span><span class="mt-1 block text-inksoft">
+{% if record.purpose == 'ownership' %}Prove you control the address
+{% elif record.purpose == 'routing' %}Send visitors to Easley
+{% elif record.purpose == 'certificate_validation' %}Set up HTTPS
+{% else %}Verify the hostname{% endif %}
+</span></div>
+{% for field, value in [('Name', record.name), ('Value', record.value)] %}
+<div class="min-w-0">
+<span class="text-xs font-medium text-muted">{{ field }}</span>
+{% if value %}
+<div class="mt-1 flex flex-wrap items-center gap-2">
+<code id="record-{{ key }}-{{ loop.index }}" tabindex="0" class="min-w-0 flex-1 wrap-anywhere font-code text-xs">{{ value }}</code>
+<button type="button" data-copy-target="record-{{ key }}-{{ loop.index }}" class="ui-btn ui-btn-secondary ui-btn-quiet text-xs" aria-label="Copy {{ field|lower }} for {{ record.type }} record {{ record.name }}">Copy</button>
+</div>
+<p id="record-{{ key }}-{{ loop.index }}-feedback" class="ui-hint empty:mt-0" role="status"></p>
+{% else %}
+<p class="mt-1 text-xs text-inksoft">Leave blank</p>
+{% endif %}
+</div>
+{% endfor %}
+</li>
+{% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro domain_form(page, action) %}
+<form method="post" action="{{ page.href }}/{{ action }}">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+{{ caller() }}
+</form>
+{% endmacro %}

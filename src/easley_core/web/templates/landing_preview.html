@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="preview-shell pt-[clamp(3.5rem,7.5vw,6rem)] pb-[clamp(2.5rem,6vw,5rem)] text-center" aria-labelledby="home-title">
+  <h1 id="home-title" class="font-display text-[clamp(2.75rem,7.1vw,5.75rem)] leading-[.98] font-medium tracking-[-.06em]">
+    Build apps with AI.<br>Run them on <span class="marketing-highlight">Easley</span>.
+  </h1>
+  <p class="mt-6 text-lg leading-relaxed marketing-secondary">Build your own business apps or bring your existing ones over.<br class="hidden md:block"> Easley runs them in your own secure workspace.</p>
+  <div class="mt-7 flex flex-wrap justify-center gap-3">
+    {% include "partials/marketing_start.html" %}
+    <a href="#how-it-works" data-home-demo-link class="preview-button border-line bg-surface text-ink shadow-card">See it in action <span aria-hidden="true">↓</span></a>
+  </div>
+  {% include "partials/home_workspace_demo.html" %}
+</section>
+
+{% include "partials/home_comparison.html" %}
+{% include "partials/home_how_it_works.html" %}
+{% include "partials/hosting_examples.html" %}
+{% include "partials/home_comparison_table.html" %}
+
+<section class="preview-shell home-section" aria-labelledby="pricing">
+  <h2 id="pricing" class="home-heading">Plans at a glance</h2>
+  {% include "partials/marketing_plan_cards.html" %}
+</section>
+
+<section class="preview-shell pb-[clamp(3.5rem,8vw,6.5rem)]" aria-labelledby="faq">
+  <h2 id="faq" class="home-heading">Questions</h2>
+  <div class="mt-8 grid md:grid-cols-[1fr_5fr_1fr]">
+    <div class="marketing-faq-answers md:col-start-2">
+      {% set open_source_answer = 'The Easley platform is licensed under the GNU Affero General Public License (AGPL-3.0). The source code for this build and self-hosting instructions are available from the Source code link on this page. You can also read and export the source code of apps in your workspace.' if source_url else 'The Easley platform is licensed under the GNU Affero General Public License (AGPL-3.0). Ask your Easley operator for the source code and self-hosting instructions for this installation. You can also read and export the source code of apps in your workspace.' %}
+      {% for question, answer, link in [
+        ('Do I need to know how to code?', 'No. Describe what you need to your connected AI assistant. Your teammates can use the app in their browser without an AI account.', false),
+        ('Do I need AWS or Google Cloud?', 'No. Easley hosts the app and gives it a web address. Your team signs in to open it.', false),
+        ('Which AI tools work with Easley?', 'You can use Claude Code, ChatGPT, Claude or another compatible assistant. Open the connection guide for setup instructions.', true),
+        ('Can I host my own project or a static site?', 'Yes. Bring an existing web app or a static site. Your AI assistant can help you add the Dockerfile Easley needs to run it and deploy the project to your workspace.', false),
+        ('Is Easley open source?', open_source_answer, false),
+        ('How much does it cost?', 'The Free plan includes three apps and three members by default. It stays free after the beta. Team and Enterprise are planned.', false)
+      ] %}
+      <details class="group"><summary class="preview-question py-4">{{ question }}</summary><p>{{ answer }}{% if link %} <a href="/connect">Connection guide</a>{% endif %}</p></details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="preview-shell home-section pt-0" aria-labelledby="source-code-title">
+  <div class="home-panel flex flex-wrap items-center justify-between gap-5">
+    <div class="min-w-0">
+      <h2 id="source-code-title" class="home-subheading">Source code and self-hosting</h2>
+      {% if source_url %}
+      <p class="mt-2 marketing-secondary">The Easley platform is licensed under the GNU Affero General Public License (AGPL-3.0). Get the source code for this build and its self-hosting instructions. You can also read and export the source code of apps in your workspace.</p>
+      {% else %}
+      <p class="mt-2 marketing-secondary">The Easley platform is licensed under the GNU Affero General Public License (AGPL-3.0). Ask your Easley operator for the source code and self-hosting instructions for this installation. You can also read and export the source code of apps in your workspace.</p>
+      {% endif %}
+    </div>
+    {% if source_url or install_guide_url %}
+    <div class="flex flex-wrap gap-2">
+      {% if source_url %}<a href="{{ source_url }}" class="preview-button border-line bg-surface text-ink shadow-card">Source code</a>{% endif %}
+      {% if install_guide_url %}<a href="{{ install_guide_url }}" class="preview-button border-line bg-surface text-ink shadow-card">Ubuntu installation guide</a>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="preview-shell pb-[clamp(3rem,6vw,5rem)]" aria-labelledby="signup-title">
+  <div class="rounded-[24px] bg-accent px-5 py-[clamp(3rem,6vw,5rem)] text-center text-accent-ink shadow-card">
+    <h2 id="signup-title" class="home-heading">Your team knows how the work<br class="hidden md:block"> should run. Give them the<br class="hidden md:block"> freedom to build it.</h2>
+    {% if page.csrf_token and not chrome.signed_in and chrome.signup_enabled %}
+    <form id="start" method="post" action="/signup" class="mt-7 inline-flex w-full flex-wrap items-end justify-center gap-2 text-left sm:w-auto">
+      <input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+      <div class="w-full sm:w-80">
+        <label for="homepage-signup-email" class="ui-label">Email</label>
+        <input id="homepage-signup-email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required class="ui-field">
+      </div>
+      <button class="ui-btn" type="submit">Start free</button>
+    </form>
+    {% else %}
+    {% if not chrome.signup_enabled and not chrome.signed_in %}<p class="mt-5 text-sm">New accounts are created by invitation. Open your invitation link, or sign in if you already have an account.</p>{% endif %}
+    <div class="mt-7">{% include "partials/marketing_start.html" %}</div>
+    {% endif %}
+  </div>
+</section>
+<script src="{{ chrome.asset_base_url }}/static/home-scroll.js?v={{ asset_version }}" defer></script>
+{% endblock %}

@@ -1,0 +1,9 @@
+[Unit]
+Description=Check Easley storage capacity every ten minutes
+
+[Timer]
+OnCalendar=*-*-* *:0/10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

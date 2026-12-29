@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  {{if .Bio}}<meta name="description" content="{{.Bio}}">{{end}}
+  <meta property="og:type" content="profile">
+  <meta property="og:title" content="{{.Title}}">
+  {{if .Bio}}<meta property="og:description" content="{{.Bio}}">{{end}}
+  <meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="profile">
+      {{if .AvatarURL}}<img class="avatar" src="{{.AvatarURL}}" alt="{{.Title}}" width="96" height="96">{{else}}<span class="avatar avatar-initials" aria-hidden="true">{{.Initials}}</span>{{end}}
+      <h1>{{.Title}}</h1>
+      {{if .Bio}}<p class="bio">{{.Bio}}</p>{{end}}
+    </header>
+    {{if .Links}}<nav class="links" aria-label="Links">
+      {{range .Links}}<a class="link" href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Label}}</a>
+      {{end}}
+    </nav>{{end}}
+  </main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% set landing_fonts = true %}
+{% block content %}
+<div class="grid lg:grid-cols-4">
+<section class="min-w-0 lg:col-span-2 lg:col-start-2" aria-labelledby="signup-link-title">
+{% if page.state == 'confirm' %}
+<h1 id="signup-link-title" class="font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">Confirm your email</h1>
+{% if page.email %}<p class="mt-3 text-lg marketing-secondary">Continue signup for <strong class="break-all font-semibold text-ink">{{ page.email }}</strong>.</p>{% endif %}
+<p class="mt-2 text-sm marketing-secondary">This confirms the address. It does not create an account yet; you’ll choose a workspace name next.</p>
+<div class="mt-6 rounded-dialog bg-accent p-4 text-accent-ink shadow-card selection:bg-btn selection:text-btn-ink sm:p-6">
+<form method="post" action="/signup/{{ page.token }}" class="flex justify-end">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<button type="submit" class="ui-btn focus-visible:outline-accent-ink">Continue signup</button>
+</form>
+</div>
+{% elif page.state == 'browser' %}
+<h1 id="signup-link-title" class="font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">Open this link in the same browser.</h1>
+<p class="mt-4 text-lg marketing-secondary">This signup link is bound to the browser where you started. Return to that browser and open the link again.</p>
+<p class="mt-2 text-sm marketing-secondary">If you no longer have that browser, start signup again and use the new link or code.</p>
+<a href="/signup" class="ui-btn mt-6">Start signup again</a>
+{% elif page.state == 'used' %}
+<h1 id="signup-link-title" class="font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">This signup link was already used.</h1>
+<p class="mt-4 text-lg marketing-secondary">If you completed setup, sign in with your normal method. Otherwise, start signup again for a new link.</p>
+<div class="mt-6 flex flex-wrap items-center gap-2">
+<a href="{{ page.sign_in_url }}" class="ui-btn">Sign in</a>
+<a href="{{ page.restart_url }}" class="ui-btn ui-btn-secondary">Start signup again</a>
+</div>
+{% else %}
+<h1 id="signup-link-title" class="font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">This signup link expired.</h1>
+<p class="mt-4 text-lg marketing-secondary">Start signup again to receive a new link and code.</p>
+<a href="{{ page.restart_url }}" class="ui-btn mt-6">Start signup again</a>
+{% endif %}
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+/data/
+/.deploy/
+/src/easley_core/web/static/app.min.css
+.venv/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+/dist/
+*.db
+*.db-shm
+*.db-wal

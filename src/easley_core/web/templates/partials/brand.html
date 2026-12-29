@@ -1,0 +1,3 @@
+<a href="{% if chrome.marketing_path == '/ja' %}/ja{% elif chrome.home_url %}{{ chrome.home_url }}{% else %}/{% endif %}" aria-label="{% if chrome.lang == 'ja' %}Easley ホーム{% else %}Easley home{% endif %}" class="inline-flex items-center gap-2.5 {% if chrome.marketing_path %}text-base{% else %}text-[13px]{% endif %} font-semibold tracking-[0.14em]">
+<span aria-hidden="true" class="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-lg bg-btn font-display {% if chrome.marketing_path %}text-base{% else %}text-[15px]{% endif %} leading-none font-semibold tracking-normal text-btn-ink">E</span>EASLEY
+</a>

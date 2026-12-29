@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "partials/form_controls.html" import checkbox %}
+{% set landing_fonts = true %}
+{% block content %}
+<section class="dashboard-banner mb-8" aria-labelledby="admin-title">
+<div class="flex flex-wrap items-end justify-between gap-4">
+<h1 id="admin-title" class="dashboard-title">Workspace access</h1>
+<a href="#create-workspace" class="ui-btn focus-visible:outline-accent-ink">Create workspace</a>
+</div>
+<nav aria-label="Admin navigation" class="mt-5 flex flex-wrap gap-2">
+<a href="#workspaces" class="ui-btn ui-btn-secondary focus-visible:outline-accent-ink">Workspaces</a>
+<a href="#personal-workspace" class="ui-btn ui-btn-secondary focus-visible:outline-accent-ink">Personal workspace</a>
+</nav>
+</section>
+
+{% if page.personal_approved %}
+<section id="personal-approved" aria-labelledby="personal-approved-title" class="ui-card mb-8 scroll-mt-6 p-5 sm:p-6">
+<span class="inline-block rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success">Personal workspace approved</span>
+<h2 id="personal-approved-title" class="home-subheading mt-3 wrap-anywhere">{{ page.personal_email }}</h2>
+<p class="mt-2 text-sm marketing-secondary">The workspace is created when this person signs in. Ask them to open the sign-in page and use this exact email address. Easley sends the sign-in link directly to them.</p>
+<a href="{{ page.personal_login_url }}" class="mt-4 inline-block break-all text-sm font-semibold text-ink underline underline-offset-4">Open the sign-in page</a>
+</section>
+{% endif %}
+
+<section id="workspaces" aria-labelledby="admin-workspaces-title" class="scroll-mt-6">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<h2 id="admin-workspaces-title" class="home-subheading">Workspaces</h2>
+<p class="rounded-md bg-surface-2 px-2.5 py-1 text-xs font-semibold text-inksoft">{{ page.workspaces|length }} workspaces</p>
+</div>
+<div class="mt-4 grid gap-4 md:grid-cols-2">
+{% for workspace in page.workspaces %}
+<a id="workspace-{{ workspace.id }}" href="/admin/workspaces/{{ workspace.id }}" class="ui-card block min-w-0 p-5 transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink sm:p-6">
+<div class="flex flex-wrap items-center gap-2"><h3 class="home-subheading min-w-0 wrap-anywhere">{{ workspace.name }}</h3>{% if workspace.managed %}<span class="rounded-md bg-info-soft px-2.5 py-1 text-xs font-semibold text-info">Managed</span>{% elif workspace.scope == 'operator' %}<span class="rounded-md bg-surface-2 px-2.5 py-1 text-xs font-semibold text-inksoft">Operator</span>{% elif workspace.kind == 'personal' %}<span class="rounded-md bg-info-soft px-2.5 py-1 text-xs font-semibold text-info">Personal</span>{% else %}<span class="rounded-md bg-surface-2 px-2.5 py-1 text-xs font-semibold text-inksoft">Company</span>{% endif %}</div>
+<dl class="mt-3 grid gap-2 text-sm"><div><dt class="inline text-muted">Running apps:</dt> <dd class="inline text-ink">{{ workspace.running_apps }}</dd></div><div><dt class="inline text-muted">Created:</dt> <dd class="inline text-ink">{{ workspace.created }}</dd></div><div><dt class="inline text-muted">Access:</dt> <dd class="inline text-ink">{{ workspace.access_label }}</dd></div>{% if workspace.kind == 'personal' %}{% if workspace.owner_email %}<div><dt class="inline text-muted">Owner:</dt> <dd class="inline break-all text-ink">{{ workspace.owner_email }}</dd></div>{% endif %}{% endif %}</dl>
+<p class="mt-4 border-t border-line pt-3 text-sm font-semibold text-ink">View workspace <span aria-hidden="true">→</span></p>
+</a>
+{% else %}
+<p class="ui-card p-6 text-inksoft md:col-span-2">No workspaces yet.</p>
+{% endfor %}
+</div>
+</section>
+
+<div class="mt-10 grid gap-4 lg:grid-cols-2">
+<section id="personal-workspace" aria-labelledby="personal-workspace-title" class="ui-card min-w-0 scroll-mt-6 p-5 sm:p-6">
+<h2 id="personal-workspace-title" class="home-subheading">Approve a personal workspace (pending personal approval)</h2>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">A personal workspace has one owner and the remaining member places for people the owner invites. It is created only when the owner signs in with this exact email address. The owner invites anyone else; Easley emails those invitations directly.</p>
+<div class="mt-5">
+{% if page.personal_error %}<p role="alert" class="ui-alert mb-3 bg-danger-soft text-danger">{{ page.personal_error }}</p>{% endif %}
+<form method="post" action="/admin/personal-workspaces">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<div class="grid gap-3 sm:grid-cols-2">
+<div class="min-w-0">
+<label for="personal-name" class="ui-label">Workspace name</label>
+<input id="personal-name" name="name" type="text" value="{{ page.personal_name }}" placeholder="Example workspace" required maxlength="200" autocomplete="off" class="ui-field">
+</div>
+<div class="min-w-0">
+<label for="personal-email" class="ui-label">Owner’s email</label>
+<input id="personal-email" name="email" type="email" value="{{ page.personal_email }}" placeholder="person@example.com" required maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" class="ui-field">
+</div>
+</div>
+<div class="ui-form-actions"><button type="submit" class="ui-btn">Approve personal workspace</button></div>
+</form>
+</div>
+</section>
+
+<section id="create-workspace" aria-labelledby="create-workspace-title" class="ui-card min-w-0 scroll-mt-6 p-5 sm:p-6">
+<h2 id="create-workspace-title" class="home-subheading">Create a workspace</h2>
+<p class="mt-2 text-sm leading-relaxed marketing-secondary">Create a named workspace now. You can choose how people join and change it later under Access. Creating it sends no email, makes you a member or owner, and needs no customer account.</p>
+<div class="mt-5">
+{% if page.error %}<p role="alert" class="ui-alert mb-3 bg-danger-soft text-danger">{{ page.error }}</p>{% endif %}
+<form method="post" action="/admin/workspaces">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<label for="admin-workspace-name" class="ui-label">Workspace name</label>
+<input id="admin-workspace-name" name="name" type="text" value="{{ page.workspace_name }}" placeholder="Acme Studio" required minlength="4" maxlength="60" autocomplete="off" class="ui-field">
+<p class="ui-hint">Use 4–60 letters, numbers, spaces, hyphens or underscores. Equivalent spellings and capitalization count as the same name.</p>
+<fieldset class="mt-5">
+<legend class="ui-label">How can people join?</legend>
+<div class="grid gap-2 text-sm">
+<label class="flex cursor-pointer items-start gap-3 rounded-control border border-line bg-surface p-3">
+<input type="radio" name="join_mode" value="email"{% if page.join_mode != 'link' and page.join_mode != 'domain' %} checked{% endif %} class="mt-1">
+<span><strong class="font-semibold text-ink">Invite a specific email</strong><span class="block text-inksoft">A person with an active invite verifies the exact invited address. No domain auto-join.</span></span>
+</label>
+<label class="flex cursor-pointer items-start gap-3 rounded-control border border-line bg-surface p-3">
+<input type="radio" name="join_mode" value="link"{% if page.join_mode == 'link' %} checked{% endif %} class="mt-1">
+<span><strong class="font-semibold text-ink">Anyone with an invite link</strong><span class="block text-inksoft">One eligible person per link, after verifying their own email. No public enrollment or domain auto-join.</span></span>
+</label>
+<label class="flex cursor-pointer items-start gap-3 rounded-control border border-line bg-surface p-3">
+<input type="radio" name="join_mode" value="domain"{% if page.join_mode == 'domain' %} checked{% endif %} class="mt-1">
+<span><strong class="font-semibold text-ink">Verified work domain</strong><span class="block text-inksoft">Anyone verifying an address at that exact admitted domain, subject to capacity. An issued invite is bound to a specific address at that domain.</span></span>
+</label>
+</div>
+</fieldset>
+<label for="admin-admitted-domain" class="ui-label mt-4">Work-email domain <span class="font-normal text-muted">(only for Verified work domain)</span></label>
+<input id="admin-admitted-domain" name="admitted_domain" type="text" value="{{ page.admitted_domain }}" placeholder="example.com" maxlength="253" autocomplete="off" autocapitalize="none" spellcheck="false" class="ui-field">
+<p class="ui-hint">Enter the exact work domain without @, a URL or a path. Leave blank for invitation-only access.</p>
+<label class="mt-4 flex cursor-pointer items-start gap-3 text-sm/5 font-medium">
+{% call checkbox() %}<input type="checkbox" name="custom_domains_enabled" value="1"{% if page.custom_domains_enabled %} checked{% endif %} class="ui-checkbox">{% endcall %}
+<span>Allow custom domains for apps in this workspace.</span>
+</label>
+<p class="ui-hint">Installation hosting configuration and capacity must also be available. You can change this later under Hosting.</p>
+<dl class="mt-5 grid gap-2 rounded-control bg-surface-2 p-3 text-sm">
+<div><dt class="inline text-muted">Member limit after creation:</dt> <dd class="inline font-medium text-ink">{{ page.inherit_member_limit }} (inherited installation default)</dd></div>
+<div><dt class="inline text-muted">App limit after creation:</dt> <dd class="inline font-medium text-ink">{{ page.inherit_app_limit }} (inherited installation default)</dd></div>
+</dl>
+<div class="ui-form-actions"><button type="submit" class="ui-btn">Create workspace</button></div>
+</form>
+</div>
+</section>
+</div>
+
+{% endblock %}

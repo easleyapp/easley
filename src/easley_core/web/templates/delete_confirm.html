@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% set landing_fonts = true %}
+{% block content %}
+<div class="grid lg:grid-cols-4">
+<section class="min-w-0 lg:col-span-2 lg:col-start-2" aria-labelledby="delete-app-title">
+<h1 id="delete-app-title" class="break-words font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">Delete {{ page.name }}?</h1>
+<div class="ui-card mt-6 p-5 sm:p-6">
+<p class="text-base leading-relaxed marketing-secondary">This permanently removes <strong class="font-semibold text-ink">{{ page.name }}</strong>, all of its saved data from Easley. No one will be able to open it again, and this cannot be undone or recovered.</p>
+<div class="mt-5 rounded-control border border-line bg-danger-soft p-4 text-danger">
+<h2 class="text-sm font-semibold">This action is permanent</h2>
+<p class="mt-2 text-sm leading-relaxed">If you only want to pause the app, go back and choose Stop instead.</p>
+</div>
+<form method="post" action="/apps/{{ page.app_id }}/delete" class="ui-form-actions" data-lifecycle-form>
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<input type="hidden" name="request_id" value="{{ page.request_id }}">
+<input type="hidden" name="request_created_at" value="{{ page.request_created }}">
+<input type="hidden" name="confirm" value="delete">
+<a href="/dashboard/" class="ui-btn ui-btn-secondary">Cancel</a>
+<button type="submit" class="ui-btn ui-btn-danger">Delete permanently</button>
+</form>
+</div>
+<script>
+(function () {
+  document.querySelectorAll('form[data-lifecycle-form]').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      form.querySelectorAll('button[type="submit"]').forEach(function (button) {
+        button.disabled = true;
+      });
+    });
+  });
+})();
+</script>
+</section>
+</div>
+{% endblock %}

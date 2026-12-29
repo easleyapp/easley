@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set landing_fonts = true %}
+{% block content %}
+<div class="grid lg:grid-cols-4">
+<section class="min-w-0 lg:col-span-2 lg:col-start-2" aria-labelledby="link-page-title">
+{% if page.state == 'confirm' %}
+<h1 id="link-page-title" class="break-words font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">Sign in as {{ page.email }}</h1>
+<div class="mt-6 rounded-dialog bg-accent p-4 text-accent-ink shadow-card selection:bg-btn selection:text-btn-ink sm:p-6">
+<form method="post" action="/login/{{ page.token }}" class="flex justify-end">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<button type="submit" class="ui-btn focus-visible:outline-accent-ink">Sign in</button>
+</form>
+</div>
+{% elif page.state == 'expired' %}
+<h1 id="link-page-title" class="font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">This link has expired.</h1>
+<p class="mt-4 marketing-secondary"><a class="font-semibold text-ink underline underline-offset-4" href="/login">Send a new link</a></p>
+{% else %}
+<h1 id="link-page-title" class="font-display text-[clamp(1.9rem,5vw,3rem)] font-medium leading-[1.05] tracking-[-0.045em]">This link was already used.</h1>
+<p class="mt-4 marketing-secondary"><a class="font-semibold text-ink underline underline-offset-4" href="/login">Send a new link</a></p>
+{% endif %}
+</section>
+</div>
+{% endblock %}

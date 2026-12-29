@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "partials/workspace_header.html" import workspace_header with context %}
+{% set landing_fonts = true %}
+{% block content %}
+<section aria-labelledby="audit-title">
+{% call workspace_header("Audit log", [(page.workspace_name, "/workspace/members")]) %}
+<h1 id="audit-title" class="workspace-title">Audit log</h1>
+{% endcall %}
+{% set audit_export_url = "/workspace/audit/export" %}
+{% include "partials/audit_entries.html" %}
+{% if page.history_before or page.history_next_before %}<nav aria-label="Audit pages" class="mt-5 flex flex-wrap gap-4 text-sm font-medium">
+{% if page.history_before %}<a href="/workspace/audit" class="text-inksoft underline underline-offset-4 hover:text-ink">Newest entries</a>{% endif %}
+{% if page.history_next_before %}<a href="/workspace/audit?before={{ page.history_next_before }}" class="text-inksoft underline underline-offset-4 hover:text-ink">Older entries</a>{% endif %}
+</nav>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,21 @@
+[Unit]
+Description=Easley workspace network isolation policy
+# Docker creates the bridges and firewall chains this policy hooks into, and
+# Dokku manages the workspace networks that network-init enumerates.
+After=network-online.target docker.service dokku.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# The IPv4/IPv6 EASLEY-EGRESS and EASLEY-HOST rules live only in the running
+# kernel. Restore forwarding and host-input isolation after reboot as well as
+# during the activation checks performed by easley serve.
+RemainAfterExit=yes
+User=root
+Group=root
+# Install the binary at /usr/local/bin/easley, or adjust this path to match.
+ExecStart=/usr/local/bin/easley network-init
+
+[Install]
+WantedBy=multi-user.target

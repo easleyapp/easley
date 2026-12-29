@@ -1,0 +1,20 @@
+{% macro workspace_header(label, parents=()) -%}
+<nav aria-label="Breadcrumb" class="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+  <a href="/dashboard/" class="font-medium text-inksoft underline underline-offset-4 hover:text-ink">Dashboard</a>
+  {% for name, href in parents %}
+  <span aria-hidden="true">/</span>
+  <a href="{{ href }}" class="font-medium text-inksoft underline underline-offset-4 hover:text-ink">{{ name }}</a>
+  {% endfor %}
+  <span aria-hidden="true">/</span>
+  <span class="min-w-0 wrap-anywhere text-ink">{{ label }}</span>
+</nav>
+<header class="dashboard-banner grid items-center gap-x-4 gap-y-3 py-4 sm:py-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+  <div class="min-w-0">{{ caller() }}</div>
+  <nav aria-label="Workspace shortcuts" class="flex min-w-0 flex-wrap items-center gap-2 [&_a]:min-h-9 [&_a]:px-3 [&_a]:py-1.5 [&_a]:whitespace-nowrap [&_a]:focus-visible:outline-accent-ink">
+    <a href="/workspace/members" class="ui-btn ui-btn-secondary">Members</a>
+    {% if chrome.account_email %}<a href="/workspace/domains" class="ui-btn ui-btn-secondary">Domains</a>{% endif %}
+    <a href="/activity" class="ui-btn ui-btn-secondary">Activity Log</a>
+    <a href="/connect" class="ui-btn ui-btn-secondary">Setup Guide</a>
+  </nav>
+</header>
+{%- endmacro %}

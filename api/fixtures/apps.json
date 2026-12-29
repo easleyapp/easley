@@ -1,0 +1,66 @@
+{
+  "apps": [
+    {
+      "app_id": "app_9f86d081884c7d659a2feaa0c55ad015",
+      "name": "customer-portal",
+      "url": "https://customer-portal-9f86d081.apps.example.net/",
+      "status": "running",
+      "desired": "running",
+      "availability": "running",
+      "public": false,
+      "source_version": 3,
+      "source_digest": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "active_version": 3,
+      "control_revision": 4,
+      "operation": {
+        "id": 17,
+        "app_id": "app_9f86d081884c7d659a2feaa0c55ad015",
+        "kind": "deploy",
+        "state": "completed",
+        "stage": "activate",
+        "source_version": 3,
+        "detail": "The app is serving the published source.",
+        "created_at": "2026-10-30T10:00:00Z",
+        "started_at": "2026-10-30T10:00:02Z",
+        "finished_at": "2026-10-30T10:00:20Z",
+        "control_revision": 4,
+        "updated_at": "2026-10-30T10:00:20Z"
+      },
+      "created_at": "2026-10-29T09:00:00Z",
+      "updated_at": "2026-10-30T10:00:20Z",
+      "busy": false,
+      "can_manage": true,
+      "can_start": true,
+      "can_stop": true,
+      "can_delete": true,
+      "can_change_visibility": true,
+      "team_editing": true,
+      "can_edit": true,
+      "can_change_team_editing": true,
+      "preferred_url": "https://example.com/",
+      "domains": [
+        {
+          "hostname": "example.com",
+          "url": "https://example.com/",
+          "status": "connected",
+          "redirect": false
+        },
+        {
+          "hostname": "www.example.com",
+          "url": "https://www.example.com/",
+          "status": "pending",
+          "redirect": true
+        }
+      ]
+    }
+  ],
+  "next_cursor": "b3BhcXVlLWN1cnNvcg",
+  "workspace": {
+    "plan": "free",
+    "app_quota": {
+      "limit": 3,
+      "used": 2,
+      "remaining": 1
+    }
+  }
+}

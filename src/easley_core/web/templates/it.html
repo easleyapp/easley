@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="preview-shell home-section text-center" aria-labelledby="it-title">
+  <h1 id="it-title" class="marketing-title">Your team builds.<br>You <span class="marketing-highlight">control access</span>.</h1>
+  <p class="mt-6 text-lg leading-relaxed marketing-secondary">Easley hosts the apps your team builds and handles workspace sign-in. Apps start private, and only the creator can make an app public.</p>
+  <div class="mt-7 flex flex-wrap justify-center gap-3">
+    {% if source_url %}
+    <a href="{{ source_url }}" target="_blank" rel="noopener" class="preview-button border-transparent bg-btn text-btn-ink">View source code</a>
+    {% else %}
+    <a href="#data-title" class="preview-button border-transparent bg-btn text-btn-ink">Review hosting</a>
+    {% endif %}
+    <a href="#access" class="preview-button border-line bg-surface text-ink shadow-card">See how access works <span aria-hidden="true">↓</span></a>
+  </div>
+</section>
+
+<section class="home-section bg-home-charcoal text-home-cream" aria-labelledby="access">
+  <div class="preview-shell">
+    <h2 id="access" class="home-heading">Private by default</h2>
+    <div class="mt-9 grid items-start gap-6 md:grid-cols-2">
+      {% include "partials/access_diagram.html" %}
+      <dl class="divide-y divide-home-cream/25 [&>div]:py-4 [&>div:first-child]:pt-0 [&_dt]:font-semibold [&_dt]:text-home-lime [&_dd]:mt-1">
+        <div>
+          <dt>Workspace sign-in</dt>
+          <dd>Workspace members must sign in to open private apps. Why is this important? Escape<sup><a href="#escape-report" aria-label="Footnote 1: Escape’s 2025 report" class="underline focus-visible:outline-home-cream">1</a></sup> reported more than 2,000 high-impact vulnerabilities in the AI-built apps it studied, including apps open without sign-in.</dd>
+        </div>
+        <div><dt>Team editing</dt><dd>Editing is off by default. The app creator decides whether other workspace members can change the app.</dd></div>
+        <div><dt>Activity and version history</dt><dd>See app access and visibility changes in Activity. Version history shows who published each source update.</dd></div>
+      </dl>
+    </div>
+    <p class="mt-7 text-sm"><a id="escape-report" href="https://escape.tech/blog/methodology-how-we-discovered-vulnerabilities-apps-built-with-vibe-coding/" class="underline underline-offset-4 focus-visible:outline-home-cream"><sup class="mr-1">1</sup>Read Escape’s 2025 report</a>.</p>
+  </div>
+</section>
+
+{% include "partials/it_app_builds.html" %}
+
+<section id="it-blocks" class="preview-shell home-section" aria-labelledby="responsibilities-title">
+  <h2 id="responsibilities-title" class="home-heading">What your team can change</h2>
+  <div class="mt-9 grid gap-4 rounded-[24px] bg-accent p-5 text-accent-ink sm:p-8 md:grid-cols-3">
+    {% for title, copy in [
+      ('Your app', 'Your team decides what the app does. You can change the screens, workflows and code, or bring your own project.'),
+      ('Shared customer records', 'Private apps in a workspace can use the same people, companies and deals. Easley maintains the shared service.'),
+      ('Easley hosting', 'Easley runs the app, gives it a web address and handles workspace sign-in. App code and dependencies are part of your app’s source.')
+    ] %}
+    <article class="home-panel"><h3 class="home-subheading">{{ title }}</h3><p class="mt-2 marketing-secondary">{{ copy }}</p></article>
+    {% endfor %}
+  </div>
+  <p class="mt-4 text-center"><a href="/#host-anything" class="font-semibold underline underline-offset-4">See what you can host <span aria-hidden="true">→</span></a></p>
+</section>
+
+<section class="preview-shell home-section pt-0" aria-labelledby="data-title">
+  <h2 id="data-title" class="home-heading">Upcoming Roadmap</h2>
+  <p class="mt-3 text-center marketing-secondary">During the beta, your apps run on Easley’s hosted service. Ask your Easley operator about the hosting region for your workspace or self-hosting.</p>
+  <div class="mt-10 overflow-hidden rounded-[20px] border border-line bg-surface shadow-card">
+    <table aria-labelledby="data-title" class="w-full text-left text-sm [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3">
+      <thead class="border-b border-line"><tr><th scope="col">Control</th><th scope="col">Status</th></tr></thead>
+      <tbody class="divide-y divide-line [&_th]:font-medium">
+        {% for control, status in [
+          ('Email sign-in', 'Available'),
+          ('Activity log', 'Available'),
+          ('Workspace audit log and manual export', 'Last 14 days on Free'),
+          ('Version history and source restore', 'Available'),
+          ('Region choice', 'Planned for paid plans'),
+          ('Single sign-on', 'Planned'),
+          ('Automated audit export', 'Planned'),
+          ('Private cloud and on-premises hosting', 'Planned')
+        ] %}
+        <tr>
+          <th scope="row">{{ control }}</th>
+          <td><span class="inline-block rounded-md px-2 py-1 font-medium {% if status.startswith('Planned') %}bg-surface-2 marketing-secondary{% else %}bg-accent text-accent-ink{% endif %}">{{ status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="preview-shell home-section pt-0" aria-labelledby="faq">
+  <h2 id="faq" class="home-heading">Questions</h2>
+  <div class="mt-8 grid md:grid-cols-[1fr_5fr_1fr]">
+    <div class="marketing-faq-answers md:col-start-2">
+      {% set source_review = 'You can read and export the source of apps in your workspace. The Easley platform is licensed under the GNU Affero General Public License (AGPL-3.0). The source code for this build is available from the Source code link on this page.' if source_url else 'You can read and export the source of apps in your workspace. The Easley platform is licensed under the GNU Affero General Public License (AGPL-3.0). Ask your Easley operator for the source code and self-hosting instructions for this installation.' %}
+      {% for question, answer in [
+        ('Who at Easley can see our app data?', 'Easley operators with server access can read app data. Ask your Easley operator to review when that access is used.'),
+        ('Where is data stored during the beta?', 'During the beta, apps run on Easley’s hosted service. Ask your Easley operator which region your workspace uses.'),
+        ('Can we review the code?', source_review),
+        ('Who can see the audit log?', 'Workspace owners and installation administrators can view and export the last 14 days of workspace audit events on Free. Workspace members can use Activity to see app requests and visibility changes.'),
+        ('Do people who open an app need an AI account?', 'No. Workspace members sign in to use private apps. Public apps can be opened without signing in.')
+      ] %}
+      <details class="group"><summary class="preview-question py-4">{{ question }}</summary><p>{{ answer }}</p></details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% include "partials/product_cta.html" %}
+{% endblock %}

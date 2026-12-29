@@ -1,0 +1,20 @@
+<header class="border-b border-line bg-canvas text-base">
+<div class="preview-shell flex min-h-16 items-center justify-between gap-4">
+{% include "partials/brand.html" %}
+<nav aria-label="{% if chrome.lang == 'ja' %}メインナビゲーション{% else %}Main{% endif %}" class="hidden items-center gap-4 min-[1050px]:flex [&_a:hover]:underline [&_a:hover]:underline-offset-4">
+{% include "partials/marketing_nav_links.html" %}
+{% include "partials/marketing_start.html" %}
+{% include "partials/theme_toggle.html" %}
+</nav>
+<div class="flex items-center gap-2 min-[1050px]:hidden">
+{% include "partials/theme_toggle.html" %}
+<details class="relative">
+<summary class="preview-button cursor-pointer list-none border-line-strong bg-surface [&::-webkit-details-marker]:hidden">{% if chrome.lang == 'ja' %}メニュー{% else %}Menu{% endif %}</summary>
+<nav aria-label="{% if chrome.lang == 'ja' %}メインメニュー{% else %}Main{% endif %}" class="absolute right-0 z-20 mt-2 grid min-w-40 gap-2 rounded-xl border border-line bg-surface p-3 shadow-card [&_a:hover]:underline [&_a:hover]:underline-offset-4">
+{% include "partials/marketing_nav_links.html" %}
+{% include "partials/marketing_start.html" %}
+</nav>
+</details>
+</div>
+</div>
+</header>

@@ -1,0 +1,22 @@
+<div class="mt-4 rounded-xl border border-line bg-surface-2 p-4 sm:p-5">
+<div class="flex flex-wrap items-baseline justify-between gap-2">
+<p class="font-code text-[10px] font-medium uppercase tracking-[0.08em] text-muted">Where to add these records</p>
+<span class="inline-flex items-center rounded-full border border-line bg-surface px-2.5 py-1 font-code text-[10px] font-medium uppercase tracking-[0.08em] text-inksoft">{% if page.provider_label %}{{ page.provider_label }}{% else %}Provider not recorded{% endif %}</span>
+</div>
+<p class="mt-2 text-sm leading-relaxed text-ink">{{ page.provider_edit_where }}</p>
+{% if page.provider_is_cloudflare %}<p class="mt-1 text-sm leading-relaxed"><a href="https://dash.cloudflare.com/" rel="noreferrer" class="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">Open the Cloudflare dashboard ↗</a></p>{% endif %}
+<p class="mt-2 text-sm leading-relaxed text-inksoft">{{ page.provider_field_hint }}</p>
+{% if page.stage != 1 %}
+{% if page.provider_proxy_hint %}<p class="mt-2 text-sm leading-relaxed text-inksoft">{{ page.provider_proxy_hint }}</p>{% endif %}
+{% if page.primary_is_root %}<p class="mt-2 text-sm leading-relaxed text-inksoft">{{ page.provider_root_hint }}</p>{% else %}<p class="mt-2 text-sm leading-relaxed text-inksoft">{{ page.provider_subdomain_hint }}</p>{% endif %}
+{% endif %}
+{% if page.can_set_dns_provider %}<p class="mt-2 text-xs leading-relaxed text-muted">If this guidance does not match your DNS editor, the workspace owner can change the saved DNS provider choice under Technical details and checks.</p>{% endif %}
+<details class="mt-4 border-t border-line pt-4">
+<summary class="cursor-pointer text-sm font-medium text-ink">Copy instructions for a DNS administrator</summary>
+<p class="mt-2 text-sm leading-relaxed text-inksoft">This is plain text for the person who manages DNS. It is not a public setup link.</p>
+<textarea id="domain-instructions" rows="14" readonly aria-label="DNS instructions to copy" class="ui-field mt-2 font-code text-[13px]" spellcheck="false">{{ page.instructions_text }}</textarea>
+<button type="button" data-copy-target="domain-instructions" class="ui-btn ui-btn-secondary mt-2 min-h-[44px] px-4 py-2.5 text-sm">Copy instructions</button>
+<p id="domain-instructions-feedback" class="mt-1 min-h-5 text-sm text-inksoft" role="status" aria-live="polite"></p>
+<noscript><p class="mt-1 text-sm leading-relaxed text-muted">JavaScript is off. Select the instructions above and copy them with your browser’s copy command.</p></noscript>
+</details>
+</div>

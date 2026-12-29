@@ -1,0 +1,351 @@
+{% extends "base.html" %}
+{% from "partials/workspace_header.html" import workspace_header with context %}
+{% set landing_fonts = true %}
+{% block content %}
+<section aria-labelledby="dashboard-title">
+{% call workspace_header(page.workspace_name) %}
+<h1 id="dashboard-title" class="workspace-title">{{ page.workspace_name }}</h1>
+{% if page.created_workspace %}<p class="mt-3 text-sm">You created this workspace.</p>{% endif %}
+{% endcall %}
+{% if page.message %}<div class="ui-alert mt-5 bg-info-soft font-medium text-info" role="status" aria-live="polite">{{ page.message }}</div>{% endif %}
+{% if not page.apps %}
+<section id="connect-agent" class="ui-card mt-6 scroll-mt-6 p-5 sm:p-6" aria-labelledby="connect-agent-title">
+<h2 id="connect-agent-title" class="home-subheading">Build your first app</h2>
+<p class="mt-2 marketing-secondary">Let's get started by connecting your AI agent to Easley. Tell us which AI agent you are using so we can show the instructions.</p>
+<p class="mt-3 text-sm marketing-secondary">Already connected? Ask your AI to build your app and deploy it privately on Easley. When it’s live, refresh this dashboard to open it.</p>
+<div class="ui-form-actions items-start">
+<a href="/connect?tool=claude" class="ui-btn">Set up Claude</a>
+<a href="/connect?tool=chatgpt" class="ui-btn">Set up ChatGPT</a>
+<a href="/connect" class="ui-btn ui-btn-secondary">Other AI tools</a>
+<details class="min-w-0 flex-1 basis-44">
+<summary class="cursor-pointer py-3 text-sm font-medium">Just need the server URL?</summary>
+<label for="home-mcp-url" class="ui-label mt-3">MCP server URL</label>
+<div class="flex min-w-0 gap-2">
+<input id="home-mcp-url" class="ui-field font-code text-[13px]" type="text" value="{{ page.mcp_url }}" readonly>
+<button type="button" data-copy-target="home-mcp-url" class="ui-btn ui-btn-secondary shrink-0">Copy URL</button>
+</div>
+<p id="home-mcp-url-feedback" class="ui-hint empty:mt-0" role="status"></p>
+</details>
+</div>
+</section>
+{% endif %}
+
+<h2 class="home-subheading mt-10">Your apps</h2>
+<p class="mt-2 leading-relaxed marketing-secondary">Open a live app to use it or share its link with a colleague.</p>
+{% if page.quota %}
+<div class="ui-card mt-5 flex items-center justify-between gap-3 px-4 py-3 sm:px-5" data-workspace-plan="{{ page.quota.plan }}" data-app-quota-limit="{{ page.quota.limit }}" data-app-quota-used="{{ page.quota.used }}">
+<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+<span class="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-ink">{{ page.quota.plan_label }}</span>
+<span class="text-sm font-medium">{{ page.quota.usage_label }}</span>
+</div>
+<a role="link" aria-disabled="true" class="shrink-0 text-sm font-medium text-muted underline underline-offset-4">Plan Details</a>
+</div>
+{% elif page.quota_unavailable %}
+<div class="ui-alert mt-5 bg-warning-soft text-warning" role="status">
+<p class="font-semibold">Workspace plan</p>
+<p class="mt-2 text-sm font-medium leading-relaxed">Easley could not load your workspace plan and app usage. Refresh this page to try again.</p>
+</div>
+{% endif %}
+<noscript><p class="ui-alert mt-4 border border-line bg-warning-soft px-4 py-3 text-sm font-medium text-warning">Enable JavaScript to use app management menus and confirmation dialogs. You can still open live apps.</p></noscript>
+{% if page.apps %}
+<div class="mb-14 mt-6 flex flex-col gap-4">
+{% for app in page.apps %}
+<article class="ui-card p-5 sm:p-6">
+<div class="flex items-start justify-between gap-3">
+<div class="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-2 sm:flex-row sm:flex-wrap sm:items-center">
+<h3 class="home-subheading min-w-0 wrap-anywhere">{{ app.name }}</h3>
+<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+<span data-app-visibility="{% if app.public %}public{% else %}private{% endif %}" title="{% if app.public %}Anyone with the link can open this app.{% else %}Only people who sign in with a workspace email can open this app.{% endif %}" class="ui-pill">
+<svg aria-hidden="true" focusable="false" class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<rect x="5" y="11" width="14" height="9" rx="2"/>
+{% if app.public %}<path d="M8 11V8a4 4 0 0 1 7.5-2"/>{% else %}<path d="M8 11V8a4 4 0 0 1 8 0v3"/>{% endif %}
+</svg>
+{% if app.public %}Public{% else %}Private{% endif %}
+</span>
+<span class="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere font-medium {% if app.status == 'Live' %}text-success{% else %}text-inksoft{% endif %}"><span aria-hidden="true" class="h-1.5 w-1.5 shrink-0 rounded-full bg-current"></span>{{ app.status }}</span>
+{% if app.can_manage and app.busy %}<a href="/dashboard/" class="font-medium text-ink underline underline-offset-4">Refresh</a>{% endif %}
+</div>
+</div>
+<div class="relative shrink-0">
+<button type="button" data-app-menu-trigger disabled aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu-{{ app.id }}" aria-label="Actions for {{ app.name }}" class="ui-btn ui-btn-secondary size-11 p-0">
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.75"></circle><circle cx="12" cy="12" r="1.75"></circle><circle cx="12" cy="19" r="1.75"></circle></svg>
+</button>
+<div id="app-menu-{{ app.id }}" role="menu" aria-label="Actions for {{ app.name }}" hidden class="absolute right-0 top-full z-50 mt-2 w-48 rounded-xl border border-line bg-raised p-1 text-left text-sm shadow-card">
+{% if app.can_manage %}
+<a href="/apps/{{ app.id }}/domains/add" role="menuitem" class="block rounded-lg px-3 py-2 font-medium transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">{% if app.has_custom_domain %}Manage custom domain{% else %}Add custom domain{% endif %}</a>
+{% else %}
+<a href="/workspace/domains" role="menuitem" class="block rounded-lg px-3 py-2 font-medium transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">Custom domains</a>
+{% endif %}
+{% if app.can_manage and not app.busy %}
+{% if app.can_start %}<button type="button" role="menuitem" data-app-action="start" data-app-endpoint="/apps/{{ app.id }}/start" data-app-name="{{ app.name }}" data-app-revision="{{ app.control_revision }}" data-app-request-id="{{ app.action_request_id('start') }}" data-app-request-created-at="{{ app.request_created }}" class="block w-full rounded-lg px-3 py-2 text-left font-medium transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">Start</button>{% endif %}
+{% if app.can_stop %}<button type="button" role="menuitem" data-app-action="stop" data-app-endpoint="/apps/{{ app.id }}/stop" data-app-name="{{ app.name }}" data-app-revision="{{ app.control_revision }}" data-app-request-id="{{ app.action_request_id('stop') }}" data-app-request-created-at="{{ app.request_created }}" class="block w-full rounded-lg px-3 py-2 text-left font-medium transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">Stop</button>{% endif %}
+{% if app.can_change_visibility %}{% if app.public %}<button type="button" role="menuitem" data-app-action="make-private" data-app-endpoint="/apps/{{ app.id }}/make-private" data-app-name="{{ app.name }}" data-app-revision="{{ app.control_revision }}" data-app-request-id="{{ app.action_request_id('make-private') }}" data-app-request-created-at="{{ app.request_created }}" class="block w-full rounded-lg px-3 py-2 text-left font-medium transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">Make private</button>{% else %}<button type="button" role="menuitem" data-app-action="make-public" data-app-endpoint="/apps/{{ app.id }}/make-public" data-app-name="{{ app.name }}" data-app-revision="{{ app.control_revision }}" data-app-request-id="{{ app.action_request_id('make-public') }}" data-app-request-created-at="{{ app.request_created }}" class="block w-full rounded-lg px-3 py-2 text-left font-medium transition-colors hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">Make public</button>{% endif %}{% endif %}
+{% if app.can_delete %}<button type="button" role="menuitem" data-app-action="delete" data-app-endpoint="/apps/{{ app.id }}/delete" data-app-name="{{ app.name }}" data-app-revision="{{ app.control_revision }}" data-app-request-id="{{ app.action_request_id('delete') }}" data-app-request-created-at="{{ app.request_created }}" class="block w-full rounded-lg px-3 py-2 text-left font-medium text-danger transition-colors hover:bg-danger-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">Delete</button>{% endif %}
+{% endif %}
+</div>
+</div>
+</div>
+{% if app.available or app.has_custom_domain %}
+<div class="mt-4 flex flex-wrap items-end gap-2">
+<div class="min-w-0 flex-1 basis-full sm:basis-0">
+<label for="app-address-{{ app.id }}" class="ui-label">App address</label>
+<div class="flex min-w-0 gap-2">
+<input id="app-address-{{ app.id }}" type="text" value="{{ app.open_url }}" readonly class="ui-field font-code text-[13px]">
+<button type="button" data-copy-target="app-address-{{ app.id }}" aria-label="Copy link for {{ app.name }}" class="ui-btn ui-btn-secondary shrink-0">Copy link</button>
+</div>
+</div>
+{% if app.available %}<a class="ui-btn shrink-0" href="{{ app.open_url }}" aria-label="Open {{ app.name }}">Open app ↗</a>{% endif %}
+</div>
+<p id="app-address-{{ app.id }}-feedback" class="ui-hint empty:mt-0" role="status"></p>
+{% endif %}
+{% if app.message %}<p class="mt-3 text-sm leading-relaxed text-inksoft">{{ app.message }}</p>{% endif %}
+{% if app.status == 'Awaiting deployment' %}<p class="mt-3 text-sm leading-relaxed text-inksoft">Source files are saved. The creator can ask their AI Agent to deploy this app when it is ready.</p>{% endif %}
+{% if app.available and app.status != 'Live' %}<p class="mt-2 text-sm text-inksoft">The last healthy release is still available.</p>{% endif %}
+<dl class="mt-3 grid gap-x-4 gap-y-2 border-t border-line pt-3 text-sm text-inksoft sm:grid-cols-3">
+<div class="wrap-anywhere"><dt class="inline font-medium text-ink">App owner</dt> <dd class="inline">{{ app.creator_email }}</dd></div>
+<div><dt class="inline font-medium text-ink">Last updated</dt> <dd class="inline"><time datetime="{{ app.updated_iso }}">{{ app.updated }}</time></dd></div>
+<div>
+<dt class="sr-only">Change history</dt>
+<dd><a href="/apps/{{ app.id }}/history" class="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">View change history</a></dd>
+</div>
+{% if app.has_custom_domain %}<div class="col-span-full wrap-anywhere"><dt class="inline font-medium text-ink">Easley address</dt> <dd class="inline"><a href="{{ app.native_address }}" class="underline decoration-line-strong underline-offset-4 hover:decoration-ink">{{ app.native_address }}</a></dd></div>{% endif %}
+</dl>
+</article>
+{% endfor %}
+</div>
+<dialog id="app-action-dialog" aria-labelledby="app-action-start-title" aria-describedby="app-action-start-desc" class="m-auto w-[calc(100%_-_2rem)] max-w-lg rounded-dialog border border-line bg-surface p-0 text-ink shadow-dialog">
+<form method="post" id="app-action-form" class="p-6 sm:p-7" novalidate>
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" id="app-action-revision" value="">
+<input type="hidden" name="request_id" id="app-action-request-id" value="">
+<input type="hidden" name="request_created_at" id="app-action-request-created-at" value="">
+<input type="hidden" name="confirm" id="app-action-confirm" value="delete" disabled>
+<div data-action-panel="start" hidden>
+<h2 id="app-action-start-title" class="font-display text-[1.55rem] font-semibold leading-tight tracking-[-0.02em]">Start <span data-app-name>this app</span>?</h2>
+<p id="app-action-start-desc" class="mt-3 text-sm leading-relaxed text-inksoft">Easley will make <span data-app-name>this app</span> available again using its latest submitted source. Its saved data is kept.</p>
+<p class="mt-3 font-code text-[10px] font-medium uppercase tracking-[0.1em] text-muted">This app</p>
+</div>
+<div data-action-panel="stop" hidden>
+<h2 id="app-action-stop-title" class="font-display text-[1.55rem] font-semibold leading-tight tracking-[-0.02em]">Stop <span data-app-name>this app</span>?</h2>
+<p id="app-action-stop-desc" class="mt-3 text-sm leading-relaxed text-inksoft">Stopping <span data-app-name>this app</span> makes it unavailable to everyone, including visitors outside your workspace, until you start it again. Its source and data are kept.</p>
+<p class="mt-3 font-code text-[10px] font-medium uppercase tracking-[0.1em] text-muted">This app</p>
+</div>
+<div data-action-panel="delete" hidden>
+<h2 id="app-action-delete-title" class="font-display text-[1.55rem] font-semibold leading-tight tracking-[-0.02em]">Delete <span data-app-name>this app</span>?</h2>
+<p id="app-action-delete-desc" class="mt-3 text-sm leading-relaxed text-inksoft">This permanently removes <span data-app-name>this app</span>, all of its saved data from Easley. No one will be able to open it again, and this cannot be undone or recovered.</p>
+<div class="mt-4 rounded-xl border border-line bg-danger-soft p-4 text-danger">
+<p class="font-code text-[10px] font-medium uppercase tracking-[0.1em]">This action is permanent</p>
+<p class="mt-1 text-sm">If you only want to pause the app, choose Stop instead.</p>
+</div>
+<p class="mt-3 font-code text-[10px] font-medium uppercase tracking-[0.1em] text-muted">This app</p>
+</div>
+<div data-action-panel="make-public" hidden>
+<h2 id="app-action-make-public-title" class="font-display text-[1.55rem] font-semibold leading-tight tracking-[-0.02em]">Make <span data-app-name>this app</span> public?</h2>
+<p id="app-action-make-public-desc" class="mt-3 text-sm leading-relaxed text-inksoft">Anyone with the link can open and use <span data-app-name>this app</span> without signing in. This includes submitting its forms and using its API actions.</p>
+<p class="mt-2 text-sm leading-relaxed text-inksoft">You can make it private again from this menu.</p>
+<p class="mt-3 font-code text-[10px] font-medium uppercase tracking-[0.1em] text-muted">This app</p>
+</div>
+<div data-action-panel="make-private" hidden>
+<h2 id="app-action-make-private-title" class="font-display text-[1.55rem] font-semibold leading-tight tracking-[-0.02em]">Make <span data-app-name>this app</span> private?</h2>
+<p id="app-action-make-private-desc" class="mt-3 text-sm leading-relaxed text-inksoft">People will need to sign in with a workspace email to open <span data-app-name>this app</span> again. Anyone using its public link will be asked to sign in.</p>
+<p class="mt-3 font-code text-[10px] font-medium uppercase tracking-[0.1em] text-muted">This app</p>
+</div>
+<div class="ui-form-actions">
+<button type="button" data-dialog-cancel class="ui-btn ui-btn-secondary">Cancel</button>
+<button type="submit" id="app-action-submit" class="ui-btn">Confirm</button>
+</div>
+</form>
+</dialog>
+{% else %}
+<div class="ui-card mb-14 mt-6 p-5 sm:p-6">
+<p class="text-lg font-medium leading-relaxed text-ink">No apps yet. Connect your AI above, then ask it to build your first app.</p>
+</div>
+{% endif %}
+
+</section>
+<script>
+(function () {
+  var dialog = document.getElementById('app-action-dialog');
+  var form = document.getElementById('app-action-form');
+
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+
+  function closeMenu() {
+    each(document.querySelectorAll('[role="menu"]'), function (menu) { menu.hidden = true; });
+    each(document.querySelectorAll('[data-app-menu-trigger]'), function (button) { button.setAttribute('aria-expanded', 'false'); });
+  }
+
+  function menuItems(menu) {
+    return Array.prototype.slice.call(menu.querySelectorAll('[role="menuitem"]:not([disabled])'));
+  }
+
+  var submitLabels = { start: 'Start app', stop: 'Stop app', delete: 'Delete permanently', 'make-public': 'Make public', 'make-private': 'Make private' };
+  var panelIds = {
+    start: ['app-action-start-title', 'app-action-start-desc'],
+    stop: ['app-action-stop-title', 'app-action-stop-desc'],
+    delete: ['app-action-delete-title', 'app-action-delete-desc'],
+    'make-public': ['app-action-make-public-title', 'app-action-make-public-desc'],
+    'make-private': ['app-action-make-private-title', 'app-action-make-private-desc']
+  };
+  var confirmValues = { delete: 'delete', 'make-public': 'public', 'make-private': 'private' };
+  var requestIDInput = dialog ? document.getElementById('app-action-request-id') : null;
+  var requestCreatedInput = dialog ? document.getElementById('app-action-request-created-at') : null;
+  var revisionInput = dialog ? document.getElementById('app-action-revision') : null;
+  var confirmInput = dialog ? document.getElementById('app-action-confirm') : null;
+  var submitButton = dialog ? document.getElementById('app-action-submit') : null;
+  var cancelButton = dialog ? dialog.querySelector('[data-dialog-cancel]') : null;
+  var returnFocus = null;
+  var submitting = false;
+
+  function setSubmitStyle(action) {
+    submitButton.textContent = submitLabels[action] || 'Confirm';
+    submitButton.className = action === 'delete'
+      ? 'ui-btn ui-btn-danger min-h-[44px] px-5 py-2.5 text-sm leading-none'
+      : 'ui-btn min-h-[44px] px-5 py-2.5 text-sm leading-none';
+  }
+
+  function resetDialog() {
+    if (!dialog) { return; }
+    confirmInput.value = '';
+    confirmInput.disabled = true;
+    if (requestIDInput) { requestIDInput.value = ''; }
+    if (requestCreatedInput) { requestCreatedInput.value = ''; }
+    if (revisionInput) { revisionInput.value = ''; }
+    submitButton.disabled = false;
+    submitButton.removeAttribute('aria-disabled');
+    cancelButton.disabled = false;
+    returnFocus = null;
+    submitting = false;
+  }
+
+  function openDialog(item, focusTarget) {
+    var action = item.getAttribute('data-app-action');
+    if (!dialog || !form || !panelIds[action]) { return; }
+    var name = item.getAttribute('data-app-name') || '';
+    each(dialog.querySelectorAll('[data-app-name]'), function (el) { el.textContent = name; });
+    each(dialog.querySelectorAll('[data-action-panel]'), function (panel) {
+      panel.hidden = panel.getAttribute('data-action-panel') !== action;
+    });
+    dialog.setAttribute('aria-labelledby', panelIds[action][0]);
+    dialog.setAttribute('aria-describedby', panelIds[action][1]);
+    form.setAttribute('action', item.getAttribute('data-app-endpoint') || '');
+    requestIDInput.value = item.getAttribute('data-app-request-id') || '';
+    requestCreatedInput.value = item.getAttribute('data-app-request-created-at') || '';
+    revisionInput.value = item.getAttribute('data-app-revision') || '';
+    if (confirmValues[action]) {
+      confirmInput.value = confirmValues[action];
+      confirmInput.disabled = false;
+    } else {
+      confirmInput.value = '';
+      confirmInput.disabled = true;
+    }
+    setSubmitStyle(action);
+    returnFocus = focusTarget || null;
+    dialog.showModal();
+    cancelButton.focus();
+  }
+
+  if (!dialog || !form || typeof dialog.showModal !== 'function') { return; }
+
+  each(document.querySelectorAll('[data-app-menu-trigger]'), function (trigger) {
+    var menu = document.getElementById(trigger.getAttribute('aria-controls'));
+    if (!menu) { return; }
+    trigger.disabled = false;
+    each(menuItems(menu), function (item) { item.tabIndex = -1; });
+    function openMenu(last) {
+      closeMenu();
+      menu.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      var items = menuItems(menu);
+      if (items.length) { items[last ? items.length - 1 : 0].focus(); }
+    }
+    trigger.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      var wasOpen = menu.hidden === false;
+      closeMenu();
+      if (wasOpen) { return; }
+      openMenu(false);
+    });
+    trigger.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        openMenu(event.key === 'ArrowUp');
+      }
+    });
+    menu.addEventListener('keydown', function (event) {
+      var items = menuItems(menu);
+      if (!items.length) { return; }
+      var index = items.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown') { event.preventDefault(); items[(index + 1) % items.length].focus(); }
+      else if (event.key === 'ArrowUp') { event.preventDefault(); items[(index - 1 + items.length) % items.length].focus(); }
+      else if (event.key === 'Home') { event.preventDefault(); items[0].focus(); }
+      else if (event.key === 'End') { event.preventDefault(); items[items.length - 1].focus(); }
+      else if (event.key === 'Escape') { event.preventDefault(); closeMenu(); trigger.focus(); }
+      else if (event.key === 'Tab') { closeMenu(); trigger.focus(); }
+    });
+    menu.addEventListener('click', function (event) {
+      var item = event.target && event.target.closest ? event.target.closest('[role="menuitem"]') : null;
+      if (!item || !menu.contains(item)) { return; }
+      closeMenu();
+      if (!item.hasAttribute('data-app-action')) {
+        trigger.focus();
+        return;
+      }
+      event.preventDefault();
+      openDialog(item, trigger);
+    });
+  });
+
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    if (target && target.closest && (target.closest('[role="menu"]') || target.closest('[data-app-menu-trigger]'))) { return; }
+    closeMenu();
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') { closeMenu(); }
+  });
+
+  form.addEventListener('submit', function (event) {
+    if (submitting || !dialog.open || !form.getAttribute('action') || !revisionInput.value || !requestIDInput.value || !requestCreatedInput.value) {
+      event.preventDefault();
+      return;
+    }
+    submitting = true;
+    submitButton.disabled = true;
+    cancelButton.disabled = true;
+    submitButton.setAttribute('aria-disabled', 'true');
+  });
+
+  cancelButton.addEventListener('click', function () {
+    if (!submitting) { dialog.close(); }
+  });
+
+  dialog.addEventListener('cancel', function (event) {
+    if (submitting) { event.preventDefault(); }
+  });
+
+  dialog.addEventListener('click', function (event) {
+    if (event.target !== dialog || submitting) { return; }
+    var bounds = dialog.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+      dialog.close();
+    }
+  });
+
+  dialog.addEventListener('close', function () {
+    var target = returnFocus;
+    resetDialog();
+    if (target && document.body.contains(target)) { target.focus(); }
+  });
+
+  window.addEventListener('pageshow', function () {
+    closeMenu();
+    if (dialog.open) { dialog.close(); }
+    resetDialog();
+  });
+})();
+</script>
+{% include "partials/copy_script.html" %}
+{% endblock %}

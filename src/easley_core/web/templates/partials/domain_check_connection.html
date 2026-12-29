@@ -1,0 +1,5 @@
+<form method="post" action="{{ page.href }}/check-connection">
+<input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+<input type="hidden" name="revision" value="{{ page.revision }}">
+<button type="submit" class="ui-btn min-h-[44px] px-5 py-2.5 text-sm">Check connection</button>
+</form>

@@ -1,0 +1,15 @@
+{% if chrome.lang == 'ja' %}
+<a href="#collaboration">使い方</a>
+<a href="/pricing">料金（英語）</a>
+<a href="/it">IT部門の方へ（英語）</a>
+<a href="#faq">よくある質問</a>
+<a href="/" lang="en" hreflang="en" rel="alternate">English</a>
+{% if not chrome.signed_in %}<a href="/login">ログイン（英語）</a>{% endif %}
+{% else %}
+<a href="{% if chrome.marketing_path not in ('/', '/new/') %}/{% endif %}#how-it-works">How it works</a>
+<a href="/pricing"{% if chrome.marketing_path == '/pricing' %} aria-current="page" class="font-semibold"{% endif %}>Pricing</a>
+<a href="/it"{% if chrome.marketing_path == '/it' %} aria-current="page" class="font-semibold"{% endif %}>For IT teams</a>
+<a href="{% if chrome.marketing_path in ('/chatgpt-sites-and-claude-artifacts', '/ai-agent-workflows') %}/{% endif %}#faq">FAQ</a>
+<a href="/ja" lang="ja">日本語</a>
+{% if not chrome.signed_in %}<a href="/login">Sign in</a>{% endif %}
+{% endif %}
