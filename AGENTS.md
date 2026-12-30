@@ -13,7 +13,7 @@ The dashboard, MCP and HTTP API share the same app services.
   Documentation changes authorize no operations.
 - Preserve installed databases, accepted source, app data and provider resources.
   Resets, store conversions, garbage collection and provider renames require
-  explicit approval. Do not delete waitlist records or send bulk mail.
+  explicit approval.
 - Keep this file focused on agent instructions. Replace outdated rules in place.
   Keep plans, progress logs and environment-specific details out of the repo.
 - Preserve user content, behavior and appearance. Easley handles transfer,
@@ -116,8 +116,6 @@ make check
   unchanged. Keep eight pooled connections and bounded `BEGIN IMMEDIATE` retries.
 - Preserve submitted bytes. Every app supplies an editable root `Dockerfile`.
   Docker applies `.dockerignore`. Keep Git history outside build contexts.
-  Use security-patched Git 2.43 or later with fixed arguments, controlled
-  configuration, disabled hooks and helpers, bounded output and cancellation.
 - Follow the [publication and recovery rules](GUIDE.md#database-and-snapshots).
   Key cross-process locks by immutable app ID. Verify digests and persist the
   snapshot before committing the revision, Git binding, pointer, receipt and

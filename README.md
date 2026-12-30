@@ -31,9 +31,8 @@ API without Docker or Dokku.
 
 The commands below assume Linux. Install CPython 3.15.2 (see
 [`.python-version`](.python-version)),
-[`uv`](https://docs.astral.sh/uv/getting-started/installation/), Make, a
-security-patched Git 2.43 or later, and the standalone Tailwind CSS v4 CLI as
-`tailwindcss` on your `PATH`.
+[`uv`](https://docs.astral.sh/uv/getting-started/installation/), Make, Git or
+later, and the standalone Tailwind CSS v4 CLI as `tailwindcss` on your PATH.
 
 #### First admin setup
 
