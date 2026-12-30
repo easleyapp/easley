@@ -6,7 +6,7 @@
 <a href="/" lang="en" hreflang="en" rel="alternate">English</a>
 {% if not chrome.signed_in %}<a href="/login">ログイン（英語）</a>{% endif %}
 {% else %}
-<a href="{% if chrome.marketing_path not in ('/', '/new/') %}/{% endif %}#how-it-works">How it works</a>
+<a href="{% if chrome.marketing_path != '/' %}/{% endif %}#how-it-works">How it works</a>
 <a href="/pricing"{% if chrome.marketing_path == '/pricing' %} aria-current="page" class="font-semibold"{% endif %}>Pricing</a>
 <a href="/it"{% if chrome.marketing_path == '/it' %} aria-current="page" class="font-semibold"{% endif %}>For IT teams</a>
 <a href="{% if chrome.marketing_path in ('/chatgpt-sites-and-claude-artifacts', '/ai-agent-workflows') %}/{% endif %}#faq">FAQ</a>

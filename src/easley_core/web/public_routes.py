@@ -44,26 +44,10 @@ def homepage(request: Request) -> HTMLResponse:
     return response
 
 
-@router.api_route("/new/", methods=_READ)
-def landing_preview(request: Request) -> HTMLResponse:
-    return HTMLResponse(
-        request.app.state.renderer.landing_preview(
-            _signed_in(request),
-            signup_enabled=request.app.state.config.public_signup_enabled,
-        ),
-        headers={"X-Robots-Tag": "noindex, nofollow"},
-    )
-
-
 def _redirect_path(request: Request, path: str) -> RedirectResponse:
     if request.url.query:
         path += "?" + request.url.query
     return RedirectResponse(path, status_code=308)
-
-
-@router.api_route("/new", methods=_READ)
-def old_preview_path(request: Request) -> RedirectResponse:
-    return _redirect_path(request, "/new/")
 
 
 def _register_product(page: ProductPage) -> None:

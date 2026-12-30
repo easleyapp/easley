@@ -201,8 +201,10 @@ def test_admin_workspace_writes_require_operator_csrf_and_current_revision(tmp_p
     app = create_app(_config(tmp_path))
     with TestClient(app, base_url="http://localhost:8080") as client:
         database = app.state.database
-        for public_path in ("/", "/ja", "/new/", "/pricing", "/connect"):
+        for public_path in ("/", "/ja", "/pricing", "/connect"):
             assert client.get(public_path).status_code == 200
+        for removed_path in ("/new", "/new/"):
+            assert client.get(removed_path, follow_redirects=False).status_code == 404
         workspace_id = _seed_sessions(database)
         client.cookies.clear()
         client.cookies.set("easley_session", "member-session", path="/")

@@ -26,7 +26,7 @@ PACKAGES = {
         "source": "src/easley_core",
         "assets": (
             "web/templates/base.html", "web/templates/homepage.html",
-            "web/templates/landing_preview.html", "web/static/app.min.css",
+            "web/templates/marketing_home.html", "web/static/app.min.css",
             "web/static/htmx.min.js", "web/static/htmx.LICENSE.txt",
             "web/templates/consent.html", "web/templates/partials/form_controls.html",
             "store/schema.sql", "store/invoices.sql",

@@ -44,7 +44,6 @@ def test_config_uses_environment_precedence_and_fails_closed(tmp_path):
     assert cfg.site_domain == "lvh.me"
     assert cfg.listen_http == "127.0.0.1:8080"
     assert cfg.apps_base_url == "http://lvh.me:8080"
-    assert cfg.source_url == ""
     assert cfg.site_origin("abc123") == "http://abc123.lvh.me:8080"
     assert cfg.api_resource == "http://localhost:8080/api"
     assert cfg.mcp_resource == "http://localhost:8080/mcp"
@@ -189,51 +188,3 @@ def test_smtp_validation_preserves_valid_formats_and_modes(caplog):
     ]
     assert "123456" not in caplog.text
     assert "user@example.com" not in caplog.text
-
-
-def test_source_url_is_optional_and_validated_safely(tmp_path, caplog):
-    assert load_config(None, {}).source_url == ""
-    assert load_config(None, production()).source_url == ""
-
-    url = "https://source.example.com/easley/tree/v1.0.0"
-    assert load_config(None, production(EASLEY_SOURCE_URL=url)).source_url == url
-    assert load_config(None, {"EASLEY_SOURCE_URL": url}).source_url == url
-    install_guide = f"{url}/RUNBOOK.md"
-    assert load_config(None, {}).install_guide_url == ""
-    assert (
-        load_config(None, {"EASLEY_INSTALL_GUIDE_URL": install_guide}).install_guide_url
-        == install_guide
-    )
-
-    env_file = tmp_path / ".env"
-    env_file.write_text(f"EASLEY_SOURCE_URL={url}\n", encoding="utf-8")
-    other = "https://source.example.org/easley/tree/v2.0.0"
-    assert load_config(
-        env_file, {"EASLEY_SOURCE_URL": other}
-    ).source_url == other
-
-    invalid = (
-        "http://source.example.com/easley/tree/v1.0.0",
-        "ftp://source.example.com/easley/tree/v1.0.0",
-        "/relative/path",
-        "//source.example.com/easley",
-        "https:///easley",
-        "https://user:pass@source.example.com/easley",
-        "https://user@source.example.com/easley",
-        "https://source.example.com/easley?token=sentinel",
-        "https://source.example.com/easley#fragment",
-        "https://source.example.com/easley\r\nX-Test: 1",
-        "https://source.example.com:99999/easley",
-        "https://source.example.com:/easley",
-        "https://localhost/easley",
-        "https://127.0.0.1/easley",
-    )
-    for value in invalid:
-        with pytest.raises(ConfigError, match="EASLEY_SOURCE_URL") as raised:
-            load_config(None, production(EASLEY_SOURCE_URL=value))
-        assert "sentinel" not in str(raised.value)
-        assert value not in str(raised.value)
-        with pytest.raises(ConfigError, match="EASLEY_SOURCE_URL"):
-            load_config(None, {"EASLEY_SOURCE_URL": value})
-        with pytest.raises(ConfigError, match="EASLEY_INSTALL_GUIDE_URL"):
-            load_config(None, {"EASLEY_INSTALL_GUIDE_URL": value})

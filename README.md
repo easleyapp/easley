@@ -120,10 +120,8 @@ contributions. Easley is licensed under the
 [GNU Affero General Public License, version 3 only](LICENSE), except where
 separate notices apply.
 
-If you run a modified deployment, you must offer its complete corresponding
-source. Set `EASLEY_SOURCE_URL` to the release-specific source address as
-described in [Source code link](GUIDE.md#source-code-link). The homepage
-shows it as **Source for this build**.
+The [Easley repository](https://github.com/easleyapp/easley) and
+[releases](https://github.com/easleyapp/easley/releases) are on GitHub.
 
 - The [CLI](cli/LICENSE), [API contracts and fixtures](api/NOTICE.md), and
   [starters and block assets](src/easley_core/starters/NOTICE.md) use the MIT

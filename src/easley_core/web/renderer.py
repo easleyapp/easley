@@ -58,12 +58,6 @@ from .homepage import (
 
 _GITHUB_URL = "https://github.com/easleyapp/easley"
 
-LANDING_PREVIEW_TITLE = "Build apps with AI. Run them on Easley."
-LANDING_PREVIEW_DESCRIPTION = (
-    "Start with Customers or bring your own app. Tell your AI what to change "
-    "and run the app in your team’s private Easley workspace."
-)
-
 
 def _urlquery(value: str) -> str:
     return quote(value, safe="")
@@ -143,14 +137,7 @@ class Renderer:
     partial page.
     """
 
-    def __init__(
-        self,
-        template_directory: Path | None = None,
-        *,
-        source_url: str = "",
-        install_guide_url: str = "",
-    ) -> None:
-        """Initialize the renderer with the operator's validated release links."""
+    def __init__(self, template_directory: Path | None = None) -> None:
         if template_directory is None:
             template_directory = Path(str(files(__package__).joinpath("templates")))
         self._environment = Environment(
@@ -162,10 +149,7 @@ class Renderer:
         self._environment.filters["urlquery"] = _urlquery
         self._environment.globals["asset_version"] = asset_version()
         self._environment.globals["github_url"] = _GITHUB_URL
-        self._environment.globals["source_url"] = source_url
-        self._environment.globals["install_guide_url"] = (
-            install_guide_url or f"{_GITHUB_URL}/blob/main/RUNBOOK.md"
-        )
+        self._environment.globals["install_guide_url"] = f"{_GITHUB_URL}/blob/main/RUNBOOK.md"
 
     def render(self, template: str, data: object) -> str:
         """Render one page template from a context dataclass."""
@@ -213,35 +197,17 @@ class Renderer:
         chrome = homepage_en_chrome(base_url)
         chrome.marketing_path = "/"
         chrome.public_header = False
-        chrome.title = LANDING_PREVIEW_TITLE
-        chrome.description = LANDING_PREVIEW_DESCRIPTION
+        chrome.title = "Build apps with AI. Run them on Easley."
+        chrome.description = (
+            "Start with Customers or bring your own app. Tell your AI what to change "
+            "and run the app in your team’s private Easley workspace."
+        )
         chrome.signed_in = signed_in
         chrome.signup_enabled = signup_enabled
         return self.render(
-            "landing_preview.html",
+            "marketing_home.html",
             HomepageData(
                 chrome=chrome, csrf_token=csrf_token, signup_enabled=signup_enabled
-            ),
-        )
-
-    def landing_preview(
-        self, signed_in: bool = False, signup_enabled: bool = True
-    ) -> str:
-        """Render the English landing preview at ``/new/``."""
-        return self.render(
-            "landing_preview.html",
-            HomepageData(
-                chrome=PageChrome(
-                    lang="en",
-                    title=LANDING_PREVIEW_TITLE,
-                    description=LANDING_PREVIEW_DESCRIPTION,
-                    marketing_path="/new/",
-                    full_bleed=True,
-                    signed_in=signed_in,
-                    no_index=True,
-                    signup_enabled=signup_enabled,
-                ),
-                signup_enabled=signup_enabled,
             ),
         )
 
@@ -456,8 +422,6 @@ class Renderer:
 __all__ = [
     "COMPARISON_PAGE",
     "IT_PAGE",
-    "LANDING_PREVIEW_DESCRIPTION",
-    "LANDING_PREVIEW_TITLE",
     "PRICING_PAGE",
     "WORKFLOWS_PAGE",
     "ProductPage",

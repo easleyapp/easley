@@ -619,16 +619,6 @@ conf=/etc/easley/easley.env
 | `capacity-alerts`, `signup-alerts` | Check storage or deliver optional notifications. |
 | `reset` | Erase a stopped development installation with `-yes`. |
 
-### Source code link
-
-If you run a modified deployment, offer its complete corresponding source
-free of charge under the [GNU AGPL](LICENSE), including the changes and
-scripts needed to build and install it. Set `EASLEY_SOURCE_URL` to the source
-for the running release and `EASLEY_INSTALL_GUIDE_URL` to its Ubuntu guide.
-Use public HTTPS URLs without credentials, queries or fragments. After a
-restart, check **Source for this build** and **Ubuntu installation guide** on
-the homepage. The landing-page footer links to the upstream GitHub repository.
-
 ### Admin and admission
 
 Set `ADMIN_EMAILS` to exact addresses. To set or recover a password, enter

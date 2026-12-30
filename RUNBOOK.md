@@ -130,9 +130,6 @@ through `-env`; environment variables take precedence. See
 [`.env.example`](.env.example) for optional settings, including public signup and
 workspace limits.
 
-If you run a modified deployment, see [Source code link](GUIDE.md#source-code-link)
-for how to offer the corresponding source.
-
 ## 4. Start Easley
 
 In the server's root shell, set the password for the email in `ADMIN_EMAILS`.

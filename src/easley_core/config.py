@@ -242,8 +242,6 @@ class Config:
     activity_max_events_per_workspace: int
     activity_queue_size: int
     build_concurrency: int
-    source_url: str = ""
-    install_guide_url: str = ""
 
     @property
     def is_dev(self) -> bool:
@@ -313,8 +311,6 @@ def load_config(
     if not raw_base_url:
         raise ConfigError("config: BASE_URL is required")
     base_url = _canonical_origin("BASE_URL", raw_base_url, dev)
-    source_url = _load_public_link(env, "EASLEY_SOURCE_URL")
-    install_guide_url = _load_public_link(env, "EASLEY_INSTALL_GUIDE_URL")
     protocol_origins = _origin_list(
         "PROTOCOL_ALLOWED_ORIGINS",
         _get(env, "PROTOCOL_ALLOWED_ORIGINS", ""),
@@ -588,8 +584,6 @@ def load_config(
         activity_max_events_per_workspace=activity_max_events,
         activity_queue_size=activity_queue_size,
         build_concurrency=build_concurrency,
-        source_url=source_url,
-        install_guide_url=install_guide_url,
     )
 
 
@@ -1094,44 +1088,6 @@ def _load_custom_domains(
             "SITE_DOMAIN"
         )
     return custom
-
-
-def _load_public_link(env: Mapping[str, str], key: str) -> str:
-    raw = _get(env, key, "").strip()
-    if not raw:
-        return ""
-    error = ConfigError(
-        f"config: {key} must be an absolute HTTPS URL with a "
-        "public hostname and no credentials, query or fragment"
-    )
-    if _contains_header_control(raw) or any(character.isspace() for character in raw):
-        raise error
-    try:
-        parsed = urlsplit(raw)
-        parsed.port
-    except ValueError:
-        raise error from None
-    if (
-        parsed.scheme != "https"
-        or not parsed.netloc
-        or parsed.username is not None
-        or parsed.password is not None
-        or "@" in parsed.netloc
-        or "?" in raw
-        or "#" in raw
-        or parsed.netloc.endswith(":")
-        or "\\" in parsed.netloc
-    ):
-        raise error
-    host = parsed.hostname or ""
-    if (
-        not host
-        or not _valid_bare_host(host)
-        or _numeric_last_label(host)
-        or _registrable_domain(host) is None
-    ):
-        raise error
-    return raw
 
 
 def _validate_smtp_host(host: str) -> None:

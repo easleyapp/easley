@@ -89,10 +89,7 @@ def create_app(
             )
             if domain_provider is not None:
                 resources.push_async_callback(run_in_threadpool, domain_provider.close)
-            app.state.renderer = Renderer(
-                source_url=config.source_url,
-                install_guide_url=config.install_guide_url,
-            )
+            app.state.renderer = Renderer()
             app.state.gateway = Gateway(
                 config,
                 database,
