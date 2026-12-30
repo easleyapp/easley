@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -1297,6 +1297,7 @@ def connect(request: Request) -> HTMLResponse:
     data = ConnectData(
         chrome=chrome,
         mcp_url=state.config.mcp_resource,
+        server_hostname=urlsplit(state.config.base_url).hostname or "",
         tool=tool,
         signup_enabled=state.config.public_signup_enabled,
     )

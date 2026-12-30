@@ -82,6 +82,19 @@ codex mcp login easley</textarea>
 {% endif %}
 <p class="mt-3 text-inksoft">Ask: <strong class="text-ink">“Use Easley to list the apps in my workspace.”</strong> Your AI should use Easley and return your apps or say the workspace has none.</p>
 </li>
+{% if page.tool == 'claude' %}
+<li class="ui-card min-w-0 p-5 sm:p-6">
+<h3 class="font-display text-[22px] font-semibold leading-tight">3. Allow larger uploads from Claude on the web</h3>
+<p class="mt-2 text-inksoft">If your project has photos or other files too large for a connector call, Claude can upload them through Easley’s HTTP API. Listing your apps checks the connector; direct uploads also need network access in Claude’s code execution settings.</p>
+<ul class="mt-3 list-disc space-y-2 pl-5 text-inksoft">
+<li><strong class="text-ink">Personal account:</strong> In <strong>Settings → Capabilities</strong>, enable <strong>Create and edit files</strong> (also called <strong>Code execution and file creation</strong>) and turn on <strong>Use the internet while making files</strong> (or <strong>Allow network egress</strong>). Under <strong>Allowed websites</strong>, select <strong>Manage</strong> and add <code class="wrap-anywhere">{{ page.server_hostname }}</code> without <code>https://</code> or <code>/mcp</code>.</li>
+<li><strong class="text-ink">Team or Enterprise:</strong> Ask a Claude organization owner to enable code execution and <strong>Allow network egress</strong> in <a href="https://claude.ai/admin-settings/capabilities" class="underline underline-offset-4">Organization settings → Capabilities</a>. Choose <strong>package managers and specific domains</strong> and add <code class="wrap-anywhere">{{ page.server_hostname }}</code>.</li>
+</ul>
+<p class="mt-3 text-inksoft">Start a new chat, turn on Easley, and ask Claude to use code execution to request <code>/healthz</code> from your Easley server. A <code>200 OK</code> confirms it can reach the server. For uploads, Claude can then request temporary <code>apps:manage</code> access with <code>issue_api_access</code>.</p>
+<p class="mt-3 text-inksoft">On Claude Free, or if you can’t add the domain, ask Claude for the project files and <a href="https://github.com/easleyapp/easley/blob/main/cli/README.md#deploying-a-directory" class="underline underline-offset-4">deploy the directory with the Easley CLI</a> from your computer. The connector still handles small deployments within its limits.</p>
+<p class="mt-3 text-inksoft"><a href="https://support.claude.com/en/articles/12111783-create-and-edit-files-with-claude" class="underline underline-offset-4">Claude’s guide to code execution and network access</a></p>
+</li>
+{% endif %}
 </ol>
 <h3 class="home-subheading mt-6">You’re all set.</h3>
 <div class="ui-card mt-3 p-5 sm:p-6">

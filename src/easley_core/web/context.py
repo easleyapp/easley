@@ -246,6 +246,7 @@ class InviteData:
 class ConnectData:
     chrome: PageChrome = field(default_factory=PageChrome)
     mcp_url: str = ""
+    server_hostname: str = ""
     tool: str = ""
     signup_enabled: bool = True
 

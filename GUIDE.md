@@ -417,6 +417,11 @@ For a first deployment, call `create_app`, then `deploy_app` with
 `base_version: 0` and `starter: "python"`. Use `get_app` to
 [verify the release](#check-whether-your-deployment-is-serving).
 
+For larger uploads from Claude on the web, follow **Setup Guide → Claude →
+Allow larger uploads**. A working connector does not give Claude’s code
+execution network access to the HTTP API. If your Claude account cannot add
+the Easley hostname, [deploy from your computer](cli/README.md#deploying-a-directory).
+
 For both MCP and HTTP, a **request identity** consists of `request_id`
 (1–128 printable ASCII characters) and `request_created_at` (UTC, RFC 3339).
 Save both before sending. After a lost reply, repeat the identical request.
@@ -448,8 +453,9 @@ with `before_version` or `before_operation_id` using the returned next value.
 
 ### Continue from MCP
 
-Call `issue_api_access` with `scopes` (default `["apps:read"]`). Within 60
-seconds, send `{"handoff_code":"…"}` to `POST /auth/exchange` on the issuing
+Call `issue_api_access` with `scopes` (default `["apps:read"]`). Request
+`["apps:manage"]` to upload and publish source. Within 60 seconds, send
+`{"handoff_code":"…"}` to `POST /auth/exchange` on the issuing
 server or [pass the code to the CLI](cli/README.md#sign-in-with-an-mcp-handoff-code)
 on standard input. Keep it out of URLs, arguments and logs. The single-use
 code grants an API token valid for up to 15 minutes, tied to the original
