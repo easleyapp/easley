@@ -49,6 +49,7 @@ def test_config_uses_environment_precedence_and_fails_closed(tmp_path):
     assert cfg.mcp_resource == "http://localhost:8080/mcp"
     assert cfg.session_ttl == timedelta(hours=168)
     assert cfg.source_submission == default_source_submission()
+    assert cfg.source_submission.tool_input_bytes == 1048576
     assert cfg.source_submission.staging_idle_ttl == timedelta(hours=24)
     assert cfg.app_bounds.cpu == "0.5"
 
@@ -92,12 +93,24 @@ def test_config_uses_environment_precedence_and_fails_closed(tmp_path):
         ("SUBMISSIONS_DIR", "/var/lib/easley/sources/staging"),
         ("WORKSPACE_APP_LIMIT", "0"),
         ("SOURCE_TRANSFER_BYTES", "3"),
+        ("SOURCE_TOOL_INPUT_BYTES", "0"),
+        ("SOURCE_TOOL_INPUT_BYTES", "-1"),
+        ("SOURCE_TOOL_INPUT_BYTES", "1 MiB"),
         ("SOURCE_STAGING_BYTES", "99999999999999999999999"),
     ]
     for key, value in invalid:
         with pytest.raises(ConfigError, match=key) as raised:
             load_config(None, production(**{key: value}))
         assert "sentinel" not in str(raised.value)
+
+
+def test_source_tool_input_limit_preserves_explicit_overrides(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("SOURCE_TOOL_INPUT_BYTES=131072\n")
+    assert load_config(env_file, {}).source_submission.tool_input_bytes == 131072
+
+    cfg = load_config(env_file, {"SOURCE_TOOL_INPUT_BYTES": "65536"})
+    assert cfg.source_submission.tool_input_bytes == 65536
 
 
 def test_smtp_validation_preserves_valid_formats_and_modes(caplog):

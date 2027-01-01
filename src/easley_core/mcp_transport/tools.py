@@ -952,8 +952,8 @@ def _deploy_app(
     ):
         raise ValueError(
             "This inline call's serialized input exceeds the configured input "
-            "size; divide it into smaller calls or use the Easley CLI or HTTP "
-            "API to stage larger source."
+            "size. Each deploy_app call requires the complete project. Use the "
+            "Easley CLI or HTTP API to upload larger projects."
         )
 
     payload = _inline_payload(starter, files)

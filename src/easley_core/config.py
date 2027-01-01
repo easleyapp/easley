@@ -65,7 +65,7 @@ class SourceSubmission:
     transfer_bytes: int = 16384
     read_bytes: int = 16384
     metadata_items: int = 100
-    tool_input_bytes: int = 131072
+    tool_input_bytes: int = 1048576
     tool_result_bytes: int = 262144
 
     staging_idle_ttl: timedelta = timedelta(hours=24)

@@ -482,8 +482,20 @@ Easley supports dynamic registration and HTTPS client ID metadata documents.
 ### Transfer limits
 
 Read `GET /capabilities` for HTTP limits and `list_apps` for MCP limits.
-`transfer_bytes` counts decoded data per write. MCP's `tool_input_bytes`
-includes JSON and base64 overhead. Use staged uploads for larger requests.
+`transfer_bytes` counts decoded data per write. The default HTTP upload chunk
+limit and source range-read limit are both 16 KiB.
+
+MCP `deploy_app` accepts up to 1 MiB of serialized arguments by default
+(`transfer_capabilities.limits.tool_input_bytes`). JSON field names, escaping
+and base64 all count. Clients and proxies may impose smaller limits. Each
+call needs the complete project or a starter for an empty app. For larger
+projects, use [HTTP staged uploads](#upload-and-inspect-staged-source) or
+[deploy from a directory with the CLI](cli/README.md#deploying-a-directory).
+
+If your service environment or env file already sets `SOURCE_TOOL_INPUT_BYTES`,
+that value still applies. To adopt the new default, set it to `1048576` or
+remove the override, then restart Easley. Environment variables take precedence
+over the env file.
 See [`.env.example`](.env.example) for staging, expiry and storage settings.
 
 ### Upload and inspect staged source
