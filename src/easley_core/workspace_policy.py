@@ -166,6 +166,7 @@ def update_policy(
                 if confirm_revocations != len(incompatible):
                     raise PolicyConflict("Review the current number of invitations to revoke.")
                 before = policy.admitted_domain or policy.join_mode
+                previous = {"join_mode": policy.join_mode, "admitted_domain": policy.admitted_domain}
                 policy.join_mode, policy.admitted_domain = mode, domain
                 for invite, metadata in incompatible:
                     metadata.revoked_at = stamp(moment)
@@ -175,8 +176,11 @@ def update_policy(
                     ))
                     record_history(session, workspace_id, actor_id, "invite_revoked", moment,
                                    detail="Access policy changed", invite_id=metadata.id)
-                record_history(session, workspace_id, actor_id, "access_changed", moment,
-                               detail=f"{before} → {domain or mode}")
+                record_history(
+                    session, workspace_id, actor_id, "access_changed", moment,
+                    detail=f"{before} → {domain or mode}", source="dashboard",
+                    before=previous, after={"join_mode": mode, "admitted_domain": domain},
+                )
                 changed = True
         if (custom_domains_enabled is not None
                 and custom_domains_enabled != bool(policy.custom_domains_enabled)):
@@ -184,6 +188,8 @@ def update_policy(
             record_history(
                 session, workspace_id, actor_id, "hosting_changed", moment,
                 detail="Custom domains enabled" if custom_domains_enabled else "Custom domains disabled",
+                source="dashboard", before={"custom_domains_enabled": not custom_domains_enabled},
+                after={"custom_domains_enabled": custom_domains_enabled},
             )
             changed = True
         if changed:

@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..audit import record_history
+from ..audit import AuditSource, record_history
 from ..membership import is_removed
 from ..store.database import Database
 from ..store.models import (
@@ -600,6 +600,7 @@ def create_app_key(
     now: datetime | None = None,
     ttl: timedelta = APP_KEY_TTL,
     token_id: int = 0,
+    audit_source: AuditSource = "unknown",
 ) -> tuple[str, AppAccessKey]:
     """Mint one hashed app key and return it with its stored row.
 
@@ -672,7 +673,8 @@ def create_app_key(
                 )
             )
         record_history(
-            session, workspace_id, user_id, "app_key_issued", moment, detail=app_id
+            session, workspace_id, user_id, "app_key_issued", moment,
+            detail=app_id, source=audit_source, app_id=app_id,
         )
     return key, row
 

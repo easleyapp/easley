@@ -12,10 +12,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from easley_core.apps import catalog
-from easley_core.audit import audit_page, record_history
+from easley_core.audit import audit_page, project_history, record_history
 from easley_core.config import load_config
 from easley_core.identity import handoff, invites, passwords, signup
-from easley_core.identity.credentials import hash_secret, stamp
+from easley_core.identity.credentials import hash_secret, new_control_session, stamp
 from easley_core.membership import app_handover_digest
 from easley_core.server import create_app
 from easley_core.store import models
@@ -103,6 +103,48 @@ def _seed_sessions(database: Database) -> int:
         record_history(session, personal.id, operator.id, "hosting_changed", now)
         record_history(session, personal.id, owner.id, "invite_created", now - timedelta(days=15))
         return workspace.id
+
+
+def test_session_audit_records_only_successful_sign_outs(tmp_path):
+    config = _config(tmp_path)
+    app = create_app(config)
+    with TestClient(app, base_url=config.base_url, follow_redirects=False) as client:
+        database = app.state.database
+        workspace_id = _seed_sessions(database)
+        with database.write() as session:
+            member = session.scalar(select(models.User).where(models.User.workspace_id == workspace_id))
+            user_id = member.id
+            second, token, csrf = new_control_session(user_id, datetime.now(UTC))
+            third, _, _ = new_control_session(user_id, datetime.now(UTC))
+            session.add_all([second, third])
+
+        client.cookies.set("easley_session", "member-session", path="/")
+        client.cookies.set("easley_csrf", "member-csrf", path="/")
+        assert client.post("/connect/sign-out", data={"csrf": "invalid"}).status_code == 403
+        assert client.post("/connect/sign-out", data={"csrf": "member-csrf"}).status_code == 303
+        client.cookies.set("easley_session", "member-session", path="/")
+        client.cookies.set("easley_csrf", "member-csrf", path="/")
+        assert client.post("/connect/sign-out", data={"csrf": "member-csrf"}).status_code == 303
+        with database.read() as session:
+            assert set(session.scalars(select(models.Session.id).where(
+                models.Session.user_id == user_id,
+            ))) == {second.id, third.id}
+
+        client.cookies.set("easley_session", token, path="/")
+        client.cookies.set("easley_csrf", csrf, path="/")
+        assert client.post("/logout", data={"csrf": csrf}).status_code == 303
+        with database.read() as session:
+            assert list(session.scalars(select(models.Session.id).where(
+                models.Session.user_id == user_id,
+            ))) == []
+            events = session.scalars(select(models.WorkspaceAdminEvent).where(
+                models.WorkspaceAdminEvent.workspace_id == workspace_id,
+            ).order_by(models.WorkspaceAdminEvent.id)).all()
+            assert all(token not in event.detail and csrf not in event.detail for event in events)
+            projected = [project_history(event, "member@example.org") for event in events]
+            assert [(event["action"], event["scope"], event["count"]) for event in projected] == [
+                ("sign_out", "current_session", 1), ("sign_out", "all_sessions", 2),
+            ]
 
 
 def test_public_signup_uses_email_verification_after_waitlist_removal(tmp_path):
@@ -248,6 +290,7 @@ def test_admin_workspace_writes_require_operator_csrf_and_current_revision(tmp_p
         [owner_event] = owner_export.json()["events"]
         assert owner_event["action"] == "hosting_changed"
         assert owner_event["actor_email"] == "Installation administrator"
+        assert owner_event["actor_id"] is None
 
         client.cookies.set("easley_session", "operator-session", path="/")
         client.cookies.set("easley_csrf", "operator-csrf", path="/")
@@ -404,9 +447,13 @@ def test_admin_workspace_writes_require_operator_csrf_and_current_revision(tmp_p
         assert token not in exported.text and pending_token not in exported.text
         assert {entry["outcome"] for entry in exported.json()["events"]} == {"accepted"}
         other_export = client.get(f"/admin/workspaces/{workspace_id}/audit/export")
-        assert [entry["action"] for entry in other_export.json()["events"]] == [
+        records = other_export.json()["events"]
+        assert [entry["action"] for entry in records] == [
             "limits_changed", "invite_revoked", "invite_created",
         ]
+        assert records[0]["before"] == {"app_limit": None, "member_limit": None}
+        assert records[0]["after"] == {"app_limit": 5, "member_limit": None}
+        assert records[0]["source"] == "dashboard"
         assert client.get(f"/admin/workspaces/{workspace_id}/audit/export?before=-1").status_code == 400
         now = datetime.now(UTC)
         with database.write() as session:

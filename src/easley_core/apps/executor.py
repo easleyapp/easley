@@ -10,11 +10,13 @@ from threading import Event
 from typing import Protocol
 
 from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
 
+from ..audit import record_history
 from ..identity.credentials import stamp, utcnow
 from ..store.database import Database
-from ..store.models import App, AppAccessKey, AppOperation, AppRevision, User
-from .catalog import detach_custom_domains
+from ..store.models import App, AppOperation, AppRevision, User
+from .catalog import revoke_deleted_app_access
 
 _BUILD_KINDS = ("deploy", "retry", "start")
 _KINDS = (*_BUILD_KINDS, "stop", "delete")
@@ -157,10 +159,11 @@ class Executor:
                     )
                     .order_by(AppOperation.id)
                 )
-                now = stamp(self._now())
+                moment = self._now()
+                now = stamp(moment)
                 for operation in operations:
                     if app is None or not self._current(operation, app):
-                        self._end(operation, "skipped", now)
+                        self._end(session, operation, "skipped", moment)
                     elif operation.kind in ("deploy", "retry"):
                         if operation.stage not in (
                             "capacity", "validate", "configure", "prepare", "package", "source",
@@ -168,7 +171,7 @@ class Executor:
                             app.runtime_outcome = "unknown"
                             app.runtime_detail = "The previous deployment was interrupted"
                             app.runtime_updated_at = now
-                        self._end(operation, "failed", now)
+                        self._end(session, operation, "failed", moment)
                     elif operation.kind in ("start", "stop", "delete"):
                         operation.state = "queued"
                         operation.updated_at = now
@@ -201,7 +204,8 @@ class Executor:
             self._finish(claim, release, "cancelled" if cancel.is_set() else "completed")
 
     def _claim(self, operation_id: int) -> _Claim | None:
-        now = stamp(self._now())
+        moment = self._now()
+        now = stamp(moment)
         with self._database.write() as session:
             operation = session.get(AppOperation, operation_id)
             if operation is None or operation.state != "queued":
@@ -213,7 +217,7 @@ class Executor:
                 or member is None or member.workspace_id != operation.workspace_id
                 or (operation.kind != "deploy" and app.creator_id != member.id)
             ):
-                self._end(operation, "skipped", now)
+                self._end(session, operation, "skipped", moment)
                 return None
             revision = None
             if operation.kind in _BUILD_KINDS:
@@ -222,7 +226,7 @@ class Executor:
                     revision is None or revision.digest != app.digest
                     or revision.source_state != "available"
                 ):
-                    self._end(operation, "failed", now)
+                    self._end(session, operation, "failed", moment)
                     if operation.kind == "start":
                         app.state = "failed"
                         app.desired = "stopped"
@@ -322,7 +326,7 @@ class Executor:
             if operation is None or operation.state != "running":
                 return
             if app is None or not self._current(operation, app):
-                self._end(operation, "skipped", now)
+                self._end(session, operation, "skipped", moment)
                 return
             if outcome == "completed" and claim.revision is not None:
                 if not self._verified(app, operation, release):
@@ -373,9 +377,8 @@ class Executor:
                 if operation.kind == "start" and outcome != "completed":
                     app.desired = "stopped"
                 if outcome == "completed" and operation.kind == "delete":
-                    detach_custom_domains(session, app.id, moment)
+                    revoke_deleted_app_access(session, operation, moment, source="system")
                     session.execute(delete(AppRevision).where(AppRevision.app_id == app.id))
-                    session.execute(delete(AppAccessKey).where(AppAccessKey.app_id == app.id))
                     app.deleted_at = now
                     app.delete_outcome = "deleted"
                     app.active_version = app.observed_version = app.observed_attempt_version = 0
@@ -389,7 +392,7 @@ class Executor:
                 elif operation.kind == "delete":
                     app.delete_outcome = "failed"
             app.updated_at = now
-            self._end(operation, outcome, now)
+            self._end(session, operation, outcome, moment)
 
     @staticmethod
     def _verified(
@@ -406,13 +409,25 @@ class Executor:
         )
 
     @classmethod
-    def _end(cls, operation: AppOperation, outcome: str, now: str) -> None:
+    def _end(
+        cls, session: Session, operation: AppOperation, outcome: str, moment: datetime,
+    ) -> None:
+        now = stamp(moment)
         stages = cls._settle_stages(operation, outcome, now)
         operation.stages = json.dumps(stages, separators=(",", ":"))
         operation.state = outcome
         operation.stage = outcome
         operation.updated_at = now
         operation.finished_at = now
+        member = session.get(User, operation.actor_id)
+        if member is not None and member.workspace_id == operation.workspace_id:
+            record_history(
+                session, operation.workspace_id, member.id, f"app_{operation.kind}_finished", moment,
+                detail=f"{operation.app_id}, operation {operation.id}",
+                source="system", actor_type="system", outcome=outcome,
+                app_id=operation.app_id, operation_id=operation.id,
+                source_version=operation.source_version,
+            )
 
     @classmethod
     def _start_stage(cls, operation: AppOperation, stage: str, now: str) -> None:

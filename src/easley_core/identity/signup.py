@@ -826,6 +826,7 @@ def _ensure_personal_workspace(
     record_history(
         session, workspace.id, user.id, "workspace_created", now,
         detail="Approved personal workspace",
+        source="dashboard",
     )
     return _result(user, workspace, created_workspace=True, created_user=True)
 
@@ -862,6 +863,7 @@ def sign_in(
         record_history(
             session, workspace.id, user.id, "member_joined", now,
             detail="Verified work domain",
+            source="dashboard",
         )
     return _result(
         user, workspace, created_workspace=False, created_user=created
@@ -1275,6 +1277,7 @@ def complete_signup(
         record_history(
             session, workspace.id, user.id, "workspace_created", moment,
             detail="Self-service personal workspace",
+            source="dashboard",
         )
         return SignupCompletion(
             return_to=setup.return_to,

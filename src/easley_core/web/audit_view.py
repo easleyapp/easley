@@ -5,11 +5,8 @@ import re
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from ..audit import AUDIT_EXPORT_SIZE, AUDIT_PAGE_SIZE, audit_page
-from ..store.models import WorkspaceAdminEvent
+from ..audit import AUDIT_EXPORT_SIZE, AUDIT_PAGE_SIZE, audit_page, project_history
 from .context import AdminHistoryEvent
-
-_SYSTEM_ACTIONS = {"oauth_grant_revoked_on_reuse", "domain_verified_automatically"}
 
 
 def audit_cursor(raw: str) -> int | None:
@@ -28,25 +25,9 @@ def audit_entries(
     """Return display rows and the next audit cursor."""
     rows, next_before = audit_page(session, workspace_id, before, AUDIT_PAGE_SIZE, owner_view=owner_view)
     return [
-        AdminHistoryEvent.from_record(event, "Easley" if event.action in _SYSTEM_ACTIONS else email)
+        AdminHistoryEvent.from_record(project_history(event, email))
         for event, email in rows
     ], next_before
-
-
-def _export_event(event: WorkspaceAdminEvent, email: str) -> dict[str, object]:
-    automatic = event.action in _SYSTEM_ACTIONS
-    return {
-        "id": event.id,
-        "time": event.created_at,
-        "actor_id": None if automatic else event.actor_id,
-        "actor_email": None if automatic else email,
-        "actor_type": "system" if automatic else "account",
-        "subject_user_id": event.actor_id if automatic else None,
-        "action": event.action,
-        "outcome": "accepted",
-        "detail": event.detail,
-        "invite_id": event.invite_id,
-    }
 
 
 def audit_export(
@@ -65,5 +46,5 @@ def audit_export(
     return JSONResponse({
         "workspace_id": workspace_id,
         "next": next_url,
-        "events": [_export_event(event, email) for event, email in rows],
+        "events": [project_history(event, email) for event, email in rows],
     }, headers=headers)

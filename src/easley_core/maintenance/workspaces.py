@@ -254,11 +254,14 @@ def set_workspace_limits(
             raise AdminNotFound("workspace not found")
         if workspace.limits_revision != revision:
             raise WorkspaceLimitsChanged("workspace limits changed")
+        before = {"app_limit": workspace.app_limit, "member_limit": workspace.member_limit}
         _save_workspace_limits(workspace, app_limit, member_limit)
         if workspace.limits_revision != revision:
             record_history(
                 session, workspace_id, actor_id, "limits_changed", moment,
                 detail=f"Apps: {app_limit or 'default'}; members: {member_limit or 'default'}",
+                source="dashboard", before=before,
+                after={"app_limit": workspace.app_limit, "member_limit": workspace.member_limit},
             )
 
 
@@ -353,7 +356,11 @@ def create_managed_workspace(
             f"custom_domains={'enabled' if custom_domains_enabled else 'disabled'}"
         )
         record_history(
-            session, workspace.id, actor_id, "workspace_created", moment, detail=detail
+            session, workspace.id, actor_id, "workspace_created", moment, detail=detail,
+            source="dashboard", after={
+                "join_mode": mode, "admitted_domain": domain,
+                "custom_domains_enabled": custom_domains_enabled,
+            },
         )
         session.flush()
         return workspace

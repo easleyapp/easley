@@ -10,8 +10,10 @@ import httpx
 import pytest
 from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamable_http_client
+from sqlalchemy import select
 
 from easley_core.apps.executor import VerifiedRelease
+from easley_core.audit import project_history
 from easley_core.config import load_config
 from easley_core.identity.credentials import stamp, utcnow
 from easley_core.server import create_app
@@ -22,7 +24,7 @@ from easley_core.starters import (
     files,
     files_for,
 )
-from easley_core.store.models import App, AppOperation
+from easley_core.store.models import App, AppOperation, WorkspaceAdminEvent
 
 
 def _assert_manifest(block, version, files):
@@ -162,5 +164,14 @@ def test_published_starter_runs_and_becomes_active(tmp_path, selection):
             assert current["operation"]["state"] == "completed"
             assert current["app"]["availability"] == "running"
             assert current["app"]["active_version"] == 1
+            with app.state.database.read() as state:
+                events = state.scalars(select(WorkspaceAdminEvent).where(
+                    WorkspaceAdminEvent.action.in_(("app_source_published", "app_deploy_finished")),
+                ).order_by(WorkspaceAdminEvent.id)).all()
+                accepted, finished = [project_history(event, config.dev_email) for event in events]
+            assert accepted["source"] == "mcp"
+            assert (accepted["outcome"], finished["outcome"]) == ("accepted", "completed")
+            assert accepted["operation_id"] == finished["operation_id"] == operation_id
+            assert accepted["source_version"] == finished["source_version"] == published["version"]
 
     asyncio.run(run())

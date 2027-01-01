@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 
 from easley_core.api_routes import router
 from easley_core.apps.hosting import prepare_hosting
+from easley_core.audit import project_history
 from easley_core.config import load_config
 from easley_core.gateway import serving_decision
 from easley_core.identity.credentials import hash_secret, stamp
@@ -729,7 +730,14 @@ def test_api_create_visibility_lifecycle_and_operation_projection(tmp_path):
                 "app_created", "app_created", "app_visibility_changed", "app_start_requested",
             ]
             assert all(event.actor_id == creator_id for event in events)
-            assert events[-1].detail == f"{app_id}, operation {operation['id']}"
+            started = project_history(events[-1], "creator@example.com")
+            assert started["detail"] == f"{app_id}, operation {operation['id']}"
+            assert (started["app_id"], started["operation_id"], started["source"]) == (
+                app_id, operation["id"], "api",
+            )
+            visibility = project_history(events[-2], "creator@example.com")
+            assert visibility["before"] == {"public": False}
+            assert visibility["after"] == {"public": True}
     finally:
         database.close()
 

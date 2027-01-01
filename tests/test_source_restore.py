@@ -14,10 +14,11 @@ from easley_core.apps.submissions import (
     SubmissionError,
     WriteRequest,
 )
+from easley_core.audit import project_history
 from easley_core.config import load_config
 from easley_core.identity.credentials import utcnow
 from easley_core.store.database import Database
-from easley_core.store.models import App, AppOperation, AppRevision, SubmissionOperation
+from easley_core.store.models import App, AppOperation, AppRevision, SubmissionOperation, WorkspaceAdminEvent
 
 pytestmark = pytest.mark.p3
 
@@ -84,6 +85,13 @@ def test_restore_copies_an_immutable_revision_and_replays_without_starting_app(c
                 AppOperation.app_id == app.id,
                 AppOperation.source_version >= changed.version,
             )) is None
+            event = session.scalars(select(WorkspaceAdminEvent).where(
+                WorkspaceAdminEvent.action == "app_source_restored",
+            )).one()
+            restored_event = project_history(event, "creator@example.com")
+            assert restored_event["restored_from_version"] == original.version
+            assert restored_event["source_version"] == accepted.version
+            assert "operation_id" not in restored_event
     finally:
         database.close()
 

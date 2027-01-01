@@ -112,6 +112,7 @@ def _actor(identity: Identity) -> SubmissionActor:
         workspace_id=identity.workspace_id,
         user_id=identity.user_id,
         can_manage=True,
+        audit_source="mcp",
     )
 
 

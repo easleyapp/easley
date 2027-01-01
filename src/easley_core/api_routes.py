@@ -356,7 +356,7 @@ def _authenticate(request: Request, need: str) -> _Caller:
             ) from None
         return _Caller(catalog.Actor(
             workspace_id=identity.workspace.id, user_id=identity.user.id,
-            can_read=True, can_manage=True, can_use=True,
+            can_read=True, can_manage=True, can_use=True, audit_source="api",
         ), token_id=0)
     access = app.oauth.authenticate_access(token, resource=config.api_resource)
     if access is None:
@@ -417,6 +417,7 @@ def _authenticate(request: Request, need: str) -> _Caller:
         can_read=read,
         can_manage=manage,
         can_use=_USE in scope,
+        audit_source="api",
     )
     return _Caller(actor, access.id)
 
@@ -968,7 +969,10 @@ def _list_apps(
 
 
 def _submission_actor(actor: catalog.Actor) -> SubmissionActor:
-    return SubmissionActor(actor.workspace_id, actor.user_id, actor.can_manage, actor.operator)
+    return SubmissionActor(
+        actor.workspace_id, actor.user_id, actor.can_manage, actor.operator,
+        audit_source=actor.audit_source,
+    )
 
 
 def _limits_view(limits: Any) -> dict[str, int]:
@@ -1546,6 +1550,7 @@ def _access(request: Request, caller: _Caller, payload: dict[str, Any], request_
         workspace_id=caller.actor.workspace_id,
         user_id=caller.actor.user_id,
         token_id=caller.token_id,
+        audit_source=caller.actor.audit_source,
     )
     return (
         {

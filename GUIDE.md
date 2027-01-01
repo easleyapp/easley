@@ -120,8 +120,15 @@ administrators can open the log from a workspace in `/admin`. Select
 **Export audit log (JSON)** for up to 1,000 entries per page. Follow `next`
 to read the rest of the past 14 days. Older records remain in the database.
 
-The audit log records who made each accepted change. Use **Activity Log**
-for request traffic and visibility changes. Activity omits most static asset
+Audit events record sign-ins and credential changes, workspace administration,
+app changes, and custom-domain registration and serving transitions. A failed
+sign-in is recorded only when Easley can identify an account in the workspace.
+New events include their source and outcome when known. For example,
+`app_source_published` records the accepted source version. If deployment was
+queued, its operation ID links that record to `app_deploy_finished`, which
+records the final result. An accepted source version might never serve.
+
+Use **Activity Log** for app request traffic. Activity omits most static asset
 reads and sensitive request details. Its queue can drop events under load.
 
 ## Applications

@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from ..config import Config
@@ -376,13 +376,6 @@ def _workspace_view(db: Database, workspace_id: int) -> _WorkspaceView | None:
             name=row.name or row.domain or "",
             kind=row.kind,
             owner_email=row.owner_email,
-        )
-
-
-def _delete_user_sessions(db: Database, user_id: int) -> None:
-    with db.write() as session:
-        session.execute(
-            delete(models.Session).where(models.Session.user_id == user_id)
         )
 
 
@@ -1193,7 +1186,8 @@ async def logout(request: Request):
         return _error_page(request, 403, "Invalid form. Reload the page and try again.")
     try:
         await run_in_threadpool(
-            _delete_user_sessions, app.database, identity.user.id
+            login.sign_out, app.database, read_cookie(config, request, "easley_session"),
+            all_sessions=True,
         )
     except Exception:
         _LOG.error("identity: delete sessions failed")

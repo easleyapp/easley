@@ -27,12 +27,12 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from easley_core.audit import record_history
+from easley_core.audit import AuditSource, record_history
 from easley_core.membership import is_removed
 from easley_core.source import gitstore
 from easley_core.source.validate import File as SourceFile
@@ -971,6 +971,7 @@ class PublicationService:
                     request,
                     summary,
                     now,
+                    audit_source=actor.audit_source,
                 )
                 candidate_registered = True
             except _Reject as exc:
@@ -1331,6 +1332,8 @@ class PublicationService:
         request: PublishRequest,
         summary: str,
         now: datetime,
+        *,
+        audit_source: AuditSource,
     ) -> None:
         relative_dir = f"{operation.app_id}/{snapshot_ref}"
         with self._db.write() as session:
@@ -1427,7 +1430,11 @@ class PublicationService:
                     models.SubmissionOperation.state == STATE_OPEN,
                     models.SubmissionOperation.revision == current.revision,
                 )
-                .values(state=STATE_FINALIZING, updated_at=_stamp(now))
+                .values(
+                    state=STATE_FINALIZING, updated_at=_stamp(now),
+                    # Private submission metadata travels with the journal during recovery.
+                    validation_metadata=json.dumps({"audit_source": audit_source}),
+                )
             )
             if changed.rowcount != 1:
                 raise _Reject(PUBLICATION_PENDING)
@@ -1547,10 +1554,6 @@ class PublicationService:
             detail = f"{current.app_id}, version {version}"
             if restored_from_version:
                 detail += f" from version {restored_from_version}"
-            record_history(
-                session, app.workspace_id, actor.user_id, action, now,
-                detail=detail,
-            )
             updated = session.execute(
                 update(models.App)
                 .where(
@@ -1633,6 +1636,12 @@ class PublicationService:
                 session.add(row)
                 session.flush()
                 deployment_operation_id = row.id
+            record_history(
+                session, app.workspace_id, actor.user_id, action, now,
+                detail=detail, source=actor.audit_source, app_id=current.app_id,
+                source_version=version, restored_from_version=restored_from_version or None,
+                operation_id=deployment_operation_id or None,
+            )
             deadline = now + _operation_ttl(current)
             evidence = PublicationEvidence(**SubmissionService._inspection_evidence(
                 tree, _UploadMeta.parse(current.upload_metadata),
@@ -1833,6 +1842,17 @@ class PublicationService:
             self._finish_rename(candidate, destination)
         self._complete_recorded_intent(operation, journal, destination, now)
 
+    @staticmethod
+    def _recorded_audit_source(operation: models.SubmissionOperation) -> AuditSource:
+        try:
+            metadata = json.loads(operation.validation_metadata)
+        except (ValueError, RecursionError):
+            return "unknown"
+        value = metadata.get("audit_source") if isinstance(metadata, dict) else None
+        if value in ("api", "mcp", "dashboard"):
+            return cast(AuditSource, value)
+        return "unknown"
+
     def _complete_recorded_intent(
         self,
         operation: models.SubmissionOperation,
@@ -1905,6 +1925,7 @@ class PublicationService:
                 SubmissionActor(
                     workspace_id=operation.workspace_id,
                     user_id=operation.actor_id,
+                    audit_source=self._recorded_audit_source(operation),
                 ),
                 journal.request_hash,
                 journal.request_fingerprint,

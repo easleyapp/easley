@@ -14,7 +14,7 @@
 <tr class="align-top">
 <td class="whitespace-nowrap px-4 py-3 text-muted">{{ event.created }}</td>
 <td class="break-all px-4 py-3 text-ink">{{ event.actor_email }}</td>
-<td class="px-4 py-3 text-ink">{{ event.action_label }}{% if event.invite_id %}<p class="mt-1 font-code text-xs text-muted">Invitation {{ event.invite_id }}</p>{% endif %}</td>
+<td class="px-4 py-3 text-ink">{{ event.action_label }}{% if event.outcome != "accepted" %} · {{ event.outcome }}{% endif %}{% if event.source != "unknown" %}<p class="mt-1 text-xs text-muted">Source: {{ event.source }}</p>{% endif %}{% if event.invite_id %}<p class="mt-1 font-code text-xs text-muted">Invitation {{ event.invite_id }}</p>{% endif %}</td>
 <td class="break-words px-4 py-3 text-inksoft">{{ event.detail }}</td>
 </tr>
 {% endfor %}

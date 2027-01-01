@@ -31,6 +31,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from easley_core.audit import AuditSource
 from easley_core.config import (
     MIN_SOURCE_READ_PROGRESS,
     SourceSubmission,
@@ -309,6 +310,7 @@ class SubmissionActor:
     user_id: int
     can_manage: bool = True
     operator: bool = False
+    audit_source: AuditSource = field(default="unknown", compare=False)
 
 
 @dataclass(frozen=True, slots=True)

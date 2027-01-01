@@ -1,12 +1,17 @@
 import io
 import json
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
+from threading import Event
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from sqlalchemy import select
 
+from easley_core.apps import catalog
 from easley_core.apps.catalog import transfer_member_apps
+from easley_core.apps.executor import Executor
+from easley_core.audit import project_history
 from easley_core.domains import (
     Actor,
     AddRequest,
@@ -31,6 +36,7 @@ from easley_core.domains.store import (
     Stale,
 )
 from easley_core.identity.credentials import new_control_session, stamp
+from easley_core.identity.handoff import create_app_key
 from easley_core.store import models
 from easley_core.store.database import Database
 
@@ -107,6 +113,65 @@ def seed_app(database, workspace_id, user_id, app_id, port=21000):
                 team_editing=0,
             )
         )
+
+
+def test_app_deletion_audits_access_revocation_once(tmp_path):
+    database = Database(tmp_path / "domains.db", initialize=True)
+    try:
+        workspace_id, user_id, session_id = seed_owner(database)
+        seed_app(database, workspace_id, user_id, "app_site")
+        store = DomainStore(database)
+        service = DomainService(
+            store, FakeApps(), workspace_limit=3, installation_limit=10, now=lambda: BASE,
+        )
+        hostname = "app.example.net"
+        draft = service.add(
+            Actor(workspace_id, user_id, session_id),
+            AddRequest(
+                hostname=hostname, app_id="app_site",
+                setup=DNSInspection(hostname, "example.net", "godaddy", "in_use", "old.example.net"),
+            ),
+        )
+        key, _ = create_app_key(
+            database, app_id="app_site", workspace_id=workspace_id, user_id=user_id, now=BASE,
+        )
+        owner = catalog.Actor(workspace_id, user_id, can_manage=True, audit_source="api")
+        arguments = (database, owner, "app_site", "delete", 0, "delete-with-access", BASE)
+        requested = catalog.begin_lifecycle(*arguments, now=BASE)
+        assert catalog.begin_lifecycle(*arguments, now=BASE).operation.id == requested.operation.id
+        assert store.group(workspace_id, draft.id).app_id is None
+
+        class Provider:
+            def delete(self, app, cancel):
+                assert app.id == "app_site" and not cancel.is_set()
+
+        executor = Executor(
+            database, Provider(), lambda *_: nullcontext(),
+            lambda *_: pytest.fail("Deletion must not read a build snapshot"),
+            delete_storage=lambda *_: None, now=lambda: BASE,
+        )
+        executor.run(requested.operation.id, Event())
+        with database.read() as session:
+            assert session.get(models.App, "app_site").deleted_at is not None
+            assert session.scalar(select(models.AppAccessKey).where(
+                models.AppAccessKey.app_id == "app_site",
+            )) is None
+            events = session.scalars(select(models.WorkspaceAdminEvent).where(
+                models.WorkspaceAdminEvent.action.in_((
+                    "app_keys_revoked", "app_domains_detached", "app_delete_requested",
+                    "app_delete_finished",
+                )),
+            ).order_by(models.WorkspaceAdminEvent.id)).all()
+            assert all(key not in event.detail for event in events)
+            projected = [project_history(event, "owner@example.com") for event in events]
+            assert [(event["action"], event["outcome"]) for event in projected] == [
+                ("app_delete_requested", "accepted"),
+                ("app_keys_revoked", "completed"), ("app_domains_detached", "completed"),
+                ("app_delete_finished", "completed"),
+            ]
+            assert all(event["operation_id"] == requested.operation.id for event in projected)
+    finally:
+        database.close()
 
 
 def set_domains_allowed(database, workspace_id, enabled):
@@ -558,11 +623,23 @@ def test_ownership_lease_generation_and_provider_observation(tmp_path, monkeypat
         service.reconcile()
         assert service.get(actor, race.id).hostnames[0].serving
         with database.read() as session:
-            events = session.scalars(select(models.WorkspaceAdminEvent)).all()
+            events = session.scalars(
+                select(models.WorkspaceAdminEvent).order_by(models.WorkspaceAdminEvent.id)
+            ).all()
             automatic = [event for event in events if event.action == "domain_verified_automatically"]
             assert len(automatic) == 1 and hostname in automatic[0].detail
             assert sum(event.action == "domain_added" and draft.id in event.detail for event in events) == 1
             assert all(draft.claim.value not in event.detail for event in events)
+            changes = [
+                project_history(event, "owner@example.com") for event in events
+                if event.action == "domain_serving_changed"
+            ]
+            selected = [event for event in changes if event["domain_group_id"] == app_group_id]
+            assert [(event["before"]["serving"], event["after"]["serving"]) for event in selected] == [
+                ("pending", "serving"), ("serving", "suspended"), ("suspended", "serving"),
+            ]
+            assert all(event["hostname"] == hostname and event["source"] == "system" for event in selected)
+            assert len([event for event in changes if event["domain_group_id"] == race.id]) == 1
 
         before_handover = store.binding_by_hostname(hostname, clock[0])
         with database.write() as session:

@@ -962,6 +962,8 @@ class DomainStore:
             record_history(
                 session, params.workspace_id, params.actor_id, "domain_added", now,
                 detail=f"{group_id}; {hostnames}",
+                source="dashboard", domain_group_id=group_id, domain_id=primary_id,
+                hostname=params.primary_hostname, app_id=params.app_id,
             )
             session.flush()
         return self.group(params.workspace_id, group_id)
@@ -1314,6 +1316,8 @@ class DomainStore:
                 session, params.workspace_id, params.actor_id,
                 "domain_disconnect_requested", params.now,
                 detail=_group_detail(group),
+                source="dashboard", domain_group_id=group.id, app_id=group.app_id,
+                generation=group.generation + 1,
             )
         return self.group(params.workspace_id, params.group_id)
 
@@ -1340,6 +1344,8 @@ class DomainStore:
                 record_history(
                     session, params.workspace_id, params.actor_id,
                     "domain_removed", params.now, detail=_group_detail(group),
+                    source="dashboard", domain_group_id=group.id, app_id=group.app_id,
+                    generation=group.generation,
                 )
                 return replace(
                     group,
@@ -1372,6 +1378,8 @@ class DomainStore:
                 record_history(
                     session, params.workspace_id, params.actor_id,
                     "domain_removed", params.now, detail=_group_detail(group),
+                    source="dashboard", domain_group_id=group.id, app_id=group.app_id,
+                    generation=group.generation,
                 )
                 return replace(
                     group,
@@ -1401,6 +1409,8 @@ class DomainStore:
             record_history(
                 session, params.workspace_id, params.actor_id,
                 "domain_removed", params.now, detail=_group_detail(group),
+                source="dashboard", domain_group_id=group.id, app_id=group.app_id,
+                generation=group.generation + 1,
             )
         return self.group(params.workspace_id, params.group_id)
 
@@ -1592,20 +1602,13 @@ class DomainStore:
             separators=(",", ":"),
         )
         with self._db.write() as session:
-            _require_lease(session, params.lease, params.observed_at)
-            row = session.execute(
-                select(CustomDomain, CustomDomainGroup)
-                .join(
-                    CustomDomainGroup,
-                    CustomDomainGroup.id == CustomDomain.group_id,
-                )
-                .where(CustomDomain.id == params.lease.domain_id)
-            ).one_or_none()
-            if row is None:
-                raise NotFound("custom domain not found")
-            domain, group = row
+            domain, group = _require_lease(session, params.lease, params.observed_at)
             if group.removed_at is not None:
                 raise Conflict("registration was removed")
+            if domain.serving_evidence_at and not _after(
+                domain.serving_evidence_at, params.observed_at - SERVING_EVIDENCE_TTL,
+            ):
+                _clear_serving_evidence(session, group, domain, params.observed_at)
             next_at = (
                 _stamp(params.next_attempt_at)
                 if params.next_attempt_at is not None
@@ -1670,6 +1673,7 @@ class DomainStore:
                 raise Conflict("bound app is unavailable")
             _require_work_allowed(session, group, domain)
             _require_lease_policy(session, group, domain, params.lease)
+            previous = _serving_state(session, group, domain)
             observed = _stamp(params.observed_at)
             session.execute(
                 update(CustomDomain)
@@ -1688,23 +1692,16 @@ class DomainStore:
                 ))
             else:
                 connection.connected_generation = params.lease.generation
+            _record_serving_change(session, group, domain, params.observed_at, previous, "serving")
 
     def clear_serving_evidence(
         self, domain_id: str, lease: Lease, now: datetime
     ) -> None:
-        if not domain_id:
+        if not domain_id or domain_id != lease.domain_id:
             raise NotFound("custom domain not found")
         with self._db.write() as session:
-            _require_lease(session, lease, now)
-            session.execute(
-                update(CustomDomain)
-                .where(CustomDomain.id == domain_id)
-                .values(
-                    serving_evidence_at=None,
-                    serving_evidence_generation=0,
-                    updated_at=_stamp(now),
-                )
-            )
+            domain, group = _require_lease(session, lease, now)
+            _clear_serving_evidence(session, group, domain, now)
 
     def probe_expectation(
         self, lease: Lease, hostname: str, now: datetime
@@ -2154,6 +2151,47 @@ def _is_connected_binding(session: Session, group, domain) -> bool:
     )
 
 
+def _serving_state(session: Session, group: CustomDomainGroup, domain: CustomDomain) -> str:
+    if not _is_connected_binding(session, group, domain):
+        return "pending"
+    if domain.serving_evidence_at and domain.serving_evidence_generation == group.generation:
+        return "serving"
+    return "suspended"
+
+
+def _clear_serving_evidence(
+    session: Session, group: CustomDomainGroup, domain: CustomDomain, now: datetime,
+) -> None:
+    previous = _serving_state(session, group, domain)
+    domain.serving_evidence_at = None
+    domain.serving_evidence_generation = 0
+    domain.updated_at = _stamp(now)
+    if previous == "serving":
+        _record_serving_change(session, group, domain, now, previous, "suspended")
+
+
+def _record_serving_change(
+    session: Session, group: CustomDomainGroup, domain: CustomDomain,
+    now: datetime, before: str, after: str,
+) -> None:
+    if before == after:
+        return
+    for actor_id in (group.verified_by, group.actor_id):
+        if actor_id is None:
+            continue
+        actor = session.get(User, actor_id)
+        if actor is not None and actor.workspace_id == group.workspace_id:
+            record_history(
+                session, group.workspace_id, actor.id, "domain_serving_changed", now,
+                detail=f"{domain.hostname}: {before} → {after}",
+                source="system", actor_type="system", outcome="completed",
+                domain_group_id=group.id, domain_id=domain.id, hostname=domain.hostname,
+                app_id=group.app_id, generation=group.generation,
+                before={"serving": before}, after={"serving": after},
+            )
+            return
+
+
 def _require_work_allowed(session: Session, group, domain) -> None:
     """Fence unfinished work while preserving a previously connected hostname."""
     if _is_connected_binding(session, group, domain):
@@ -2477,7 +2515,9 @@ def _find_reusable(
     return group
 
 
-def _require_lease(session: Session, lease: Lease, now: datetime) -> None:
+def _require_lease(
+    session: Session, lease: Lease, now: datetime,
+) -> tuple[CustomDomain, CustomDomainGroup]:
     row = session.execute(
         select(CustomDomain, CustomDomainGroup)
         .join(
@@ -2495,6 +2535,7 @@ def _require_lease(session: Session, lease: Lease, now: datetime) -> None:
         or group.generation != lease.generation
     ):
         raise Stale("provider lease is stale")
+    return domain, group
 
 
 def _require_cleanup(session: Session, cleanup: Cleanup, now: datetime) -> None:

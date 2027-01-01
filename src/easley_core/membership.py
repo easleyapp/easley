@@ -133,7 +133,7 @@ def remove_member(
 ) -> bool:
     """Transfer apps, revoke access and record removal in one transaction."""
     from .apps import catalog
-    from .audit import record_history
+    from .audit import record_credential_revocation, record_history
     from .identity.credentials import is_active, stamp, utcnow
     from .identity.passwords import revoke_member_credentials
 
@@ -168,7 +168,8 @@ def remove_member(
 
         catalog.fence_member_submissions(session, workspace_id, member_id, now)
         timestamp = stamp(now)
-        revoke_member_credentials(session, member_id, member.email, now)
+        categories = revoke_member_credentials(session, member_id, member.email, now)
+        record_credential_revocation(session, member, actor_id, now, "member_removed", categories)
         session.execute(delete(models.MemberPassword).where(models.MemberPassword.user_id == member_id))
         session.execute(delete(models.InviteProof).where(models.InviteProof.email == member.email))
         for invite in session.scalars(
@@ -202,5 +203,6 @@ def remove_member(
         ))
         record_history(
             session, workspace_id, actor_id, "member_removed", now, detail=member.email,
+            source="dashboard", subject_user_id=member_id,
         )
     return True

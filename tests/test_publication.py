@@ -8,6 +8,7 @@ from hashlib import sha256
 import pytest
 from sqlalchemy import select
 
+from easley_core.audit import project_history
 from easley_core.apps.publication import (
     JOURNAL_COMMITTED,
     JOURNAL_RENAMED,
@@ -223,7 +224,7 @@ def test_publish_replays_once_and_keeps_a_stopped_app_undeployed(tmp_path):
 
 def test_interrupted_publication_recovers_accepted_bytes_once(tmp_path):
     database, workspace_id, user_id = _seed(tmp_path)
-    actor = SubmissionActor(workspace_id, user_id)
+    actor = SubmissionActor(workspace_id, user_id, audit_source="api")
     sources = {}
     service = PublicationService(
         database,
@@ -284,6 +285,14 @@ def test_interrupted_publication_recovers_accepted_bytes_once(tmp_path):
         assert session.get(models.App, APP_ID).current_version == 2
         revision = session.get(models.AppRevision, (APP_ID, 2))
         assert service.verified_snapshot(revision).is_dir()
+        events = session.scalars(select(models.WorkspaceAdminEvent).where(
+            models.WorkspaceAdminEvent.action == "app_source_published",
+        ).order_by(models.WorkspaceAdminEvent.id)).all()
+        accepted = [project_history(event, "creator@example.com") for event in events]
+        assert [(event["source_version"], event["source"]) for event in accepted] == [
+            (1, "api"), (2, "api"),
+        ]
+        assert accepted[-1]["operation_id"] == replay.deployment_operation_id
 
     # A recorded intent with no candidate or destination proves non-acceptance;
     # it must fail instead of treating today's current revision as accepted.

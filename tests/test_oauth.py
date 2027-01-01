@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select
 
+from easley_core.audit import project_history
 from easley_core.config import load_config
 from easley_core.identity import handoff
 from easley_core.identity.credentials import hash_secret, stamp
@@ -102,6 +103,15 @@ def seed_mcp_token(
         return token.id
 
 
+def _events_since(database, now, *actions):
+    with database.read() as session:
+        events = session.scalars(select(models.WorkspaceAdminEvent).where(
+            models.WorkspaceAdminEvent.created_at == stamp(now),
+            models.WorkspaceAdminEvent.action.in_(actions),
+        ).order_by(models.WorkspaceAdminEvent.id)).all()
+        return [project_history(event, "creator@example.com") for event in events]
+
+
 def test_oauth_grant_rotates_and_revokes_its_family(database):
     now = BASE + timedelta(hours=1)
     service = build_service(database, now)
@@ -146,6 +156,12 @@ def test_oauth_grant_rotates_and_revokes_its_family(database):
             select(OAuthToken).where(OAuthToken.family_id == "fixture-family")
         ).all()
     assert rows and all(row.revoked_at for row in rows)
+    refresh, revoke = _events_since(
+        database, now, "oauth_token_refreshed", "oauth_grant_revoked_on_reuse",
+    )
+    assert refresh["source"] == "api"
+    assert revoke["actor_type"] == revoke["source"] == "system"
+    assert revoke["actor_id"] is None and revoke["reason"] == "refresh_reuse"
     _check_api_handoff_revocation(database)
 
 
@@ -241,6 +257,20 @@ def test_code_exchange_requires_pkce_session_and_single_use(database):
             session_token="fixture-session-creator",
         )
     assert removed.value.kind == "expired"
+    denied_request = start("fixture-session-creator")
+    denied = service.decide(
+        cookie_token=denied_request.cookie_token,
+        request_id=denied_request.request.id, decision="deny",
+        session_token="fixture-session-creator",
+    )
+    assert denied.error == "access_denied"
+    events = _events_since(database, now, "oauth_consent_decided", "oauth_granted")
+    assert [(event["action"], event["outcome"], event["source"]) for event in events] == [
+        ("oauth_consent_decided", "accepted", "dashboard"),
+        ("oauth_granted", "completed", "api"),
+        ("oauth_consent_decided", "denied", "dashboard"),
+    ]
+    assert all(allowed.code not in str(event) and VERIFIER not in str(event) for event in events)
     _check_api_handoff_single_use_and_route(database)
 
 
@@ -288,6 +318,9 @@ def test_resources_and_scopes_stay_separate(database):
 
     narrowed = service.token({**refresh, "scope": "apps:read"})
     assert narrowed.scope == "apps:read"
+    [event] = _events_since(database, now, "oauth_scope_changed")
+    assert event["before"] == {"scopes": "apps:read apps:manage"}
+    assert event["after"] == {"scopes": "apps:read"}
 
     _check_api_handoff_scopes(database)
 
@@ -750,6 +783,11 @@ def _check_api_handoff_single_use_and_route(database):
         assert unknown.status_code == 400
         assert "unknown-secret-value" not in unknown.text
         assert unknown.json()["error"]["code"] == "invalid_request"
+
+    issued, exchanged = _events_since(database, now, "api_handoff_issued", "api_handoff_exchanged")
+    assert issued["source"] == "mcp" and exchanged["source"] == "api"
+    assert issued["scopes"] == exchanged["scopes"] == "apps:read"
+    assert code not in str(issued) and code not in str(exchanged) and access not in str(exchanged)
 
     with pytest.raises(OAuthError) as unknown_service:
         service.exchange_api_access("not-a-handoff-code")

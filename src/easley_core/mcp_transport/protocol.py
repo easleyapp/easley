@@ -81,6 +81,7 @@ class Identity:
             can_read=True,
             can_manage=True,
             can_use=True,
+            audit_source="mcp",
         )
 
 

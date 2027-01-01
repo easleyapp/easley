@@ -86,7 +86,10 @@ class Hosting:
 
     @staticmethod
     def _submission_actor(actor: Actor) -> SubmissionActor:
-        return SubmissionActor(actor.workspace_id, actor.user_id, actor.can_manage, actor.operator)
+        return SubmissionActor(
+            actor.workspace_id, actor.user_id, actor.can_manage, actor.operator,
+            audit_source=actor.audit_source,
+        )
 
     def maintain_source(self) -> None:
         """Resolve interrupted publications before reclaiming staged payload."""

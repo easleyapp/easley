@@ -17,10 +17,12 @@ import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Unpack
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
 
-from easley_core.audit import record_history
+from easley_core.audit import AuditFields, record_history
 from easley_core.identity.credentials import (
     control_session,
     hash_secret,
@@ -711,6 +713,15 @@ class OAuthService:
                     state = "mismatch"
                 else:
                     session.delete(row)
+                    if decision == "deny":
+                        live = control_session(session, session_token, now)
+                        if live is not None and live.user.id == user_id:
+                            self._record_access_event(
+                                session, live.user.id, "oauth_consent_decided", now,
+                                request_view.resource, request_view.client_id,
+                                request_view.scope, source="dashboard", outcome="denied",
+                                reason="consent_denied",
+                            )
         # Deleting the request commits with the decision; a failed decision
         # below must not leave a request that could still be approved.
         if state != "ok" or request_view is None:
@@ -753,6 +764,10 @@ class OAuthService:
                 expired = True
             else:
                 session.add(code)
+                self._record_access_event(
+                    session, user_id, "oauth_consent_decided", now,
+                    code.resource, code.client_id, code.scope, source="dashboard",
+                )
         if expired:
             raise ConsentFlowError("expired")
         return ConsentResult(
@@ -828,16 +843,9 @@ class OAuthService:
                     consumed = True
                 else:
                     session.add_all([issued.access, issued.refresh])
-                    _record_grant_history(
-                        session,
-                        code.user_id,
-                        "oauth_granted",
-                        now,
-                        detail=(
-                            f"client={client_id_for_log(code.client_id)}; "
-                            f"resource={self._resource_label(code.resource)}; "
-                            f"scope={code.scope}"
-                        ),
+                    self._record_access_event(
+                        session, code.user_id, "oauth_granted", now, code.resource,
+                        code.client_id, code.scope, source="api", outcome="completed",
                     )
         if consumed:
             raise OAuthError("invalid_grant", "code is used or expired")
@@ -897,16 +905,11 @@ class OAuthService:
                     .values(revoked_at=stamp(now))
                 ).rowcount
                 if revoked:
-                    _record_grant_history(
-                        session,
-                        row.user_id,
-                        "oauth_grant_revoked_on_reuse",
-                        now,
-                        detail=(
-                            "Automatic family revocation after refresh token reuse; "
-                            f"client={client_id_for_log(row.client_id)}; "
-                            f"resource={self._resource_label(old.resource)}"
-                        ),
+                    self._record_access_event(
+                        session, row.user_id, "oauth_grant_revoked_on_reuse", now,
+                        old.resource, row.client_id, row.scope, source="system",
+                        actor_type="system", reason="refresh_reuse", outcome="completed",
+                        subject_user_id=row.user_id,
                     )
                 reused = True
             elif not is_active(row.expires_at, now):
@@ -924,6 +927,14 @@ class OAuthService:
                     reused = True
                 else:
                     session.add_all([issued.access, issued.refresh])
+                    audit: AuditFields = {"source": "api", "outcome": "completed"}
+                    action = "oauth_token_refreshed"
+                    if not same_scope_set(old.scope, effective):
+                        action = "oauth_scope_changed"
+                        audit.update(before={"scopes": old.scope}, after={"scopes": effective})
+                    self._record_access_event(
+                        session, row.user_id, action, now, row.resource, row.client_id, effective, **audit,
+                    )
         if reused:
             raise OAuthError(
                 "invalid_grant",
@@ -995,6 +1006,10 @@ class OAuthService:
                     expires_at=expires_at,
                     created_at=stamp(now),
                 )
+            )
+            self._record_access_event(
+                session, user_id, "api_handoff_issued", now, self._api_resource,
+                parent.client_id, normalized, source="mcp", outcome="completed",
             )
         return {
             "handoff_code": plain,
@@ -1069,11 +1084,32 @@ class OAuthService:
                     created_at=stamp(now),
                 )
             )
+            self._record_access_event(
+                session, row.user_id, "api_handoff_exchanged", now, self._api_resource,
+                parent.client_id, row.scope, source="api", outcome="completed",
+            )
         return APITokenSet(
             access_token=access_plain,
             scope=row.scope,
             expires_in=expires_in,
         )
+
+    def _record_access_event(
+        self, session: Session, user_id: int, action: str, now: datetime,
+        resource: str, client_id: str, scopes: str, **fields: Unpack[AuditFields],
+    ) -> None:
+        workspace_id = session.scalar(select(User.workspace_id).where(User.id == user_id))
+        if workspace_id is not None:
+            client = client_id_for_log(client_id)
+            if len(client) > 253 or not client.isprintable():
+                client = "registered client"
+            label = self._resource_label(resource)
+            normalized = self.normalize_scope(resource, scopes) or ""
+            record_history(
+                session, workspace_id, user_id, action, now,
+                detail=f"Client: {client}; resource: {label}; scopes: {normalized}",
+                client=client, resource=label.lower(), scopes=normalized, **fields,
+            )
 
     def _live_mcp_token(self, session, token_id: int, now: datetime) -> OAuthToken | None:
         if not _positive_int(token_id):
@@ -1314,21 +1350,6 @@ def _request_view(row: OAuthRequest) -> AuthorizationRequest:
         expires_at=row.expires_at,
         created_at=row.created_at,
     )
-
-
-def _record_grant_history(
-    session,
-    user_id: int,
-    action: str,
-    now: datetime,
-    *,
-    detail: str = "",
-) -> None:
-    workspace_id = session.scalar(
-        select(User.workspace_id).where(User.id == user_id)
-    )
-    if workspace_id is not None:
-        record_history(session, workspace_id, user_id, action, now, detail=detail)
 
 
 def _session_user_id(info: object | None) -> int | None:

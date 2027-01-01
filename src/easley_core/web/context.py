@@ -1622,23 +1622,30 @@ class AdminHistoryEvent:
     """One credential-free workspace admin history entry."""
 
     id: int = 0
-    workspace_id: int = 0
     actor_email: str = ""
     action: str = ""
+    outcome: str = "accepted"
+    source: str = "unknown"
     detail: str = ""
     invite_id: str = ""
     created_at: datetime | None = None
 
     @classmethod
-    def from_record(cls, event, email: str) -> "AdminHistoryEvent":
+    def from_record(cls, event) -> "AdminHistoryEvent":
+        actor = event["actor_email"]
+        if event["actor_type"] == "system":
+            actor = "Easley"
+        if event["actor_type"] == "unauthenticated":
+            actor = "Unauthenticated"
         return cls(
-            id=event.id,
-            workspace_id=event.workspace_id,
-            actor_email=email,
-            action=event.action,
-            detail=event.detail,
-            invite_id=event.invite_id or "",
-            created_at=datetime.fromisoformat(event.created_at),
+            id=event["id"],
+            actor_email=actor or "",
+            action=event["action"],
+            outcome=event["outcome"],
+            source=event["source"],
+            detail=event["detail"],
+            invite_id=event["invite_id"] or "",
+            created_at=datetime.fromisoformat(event["time"]),
         )
 
     @property

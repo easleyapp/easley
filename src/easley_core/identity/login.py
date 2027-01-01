@@ -12,10 +12,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from .. import workspace_policy
+from ..audit import record_history, record_sign_in
 from ..membership import is_removed
 from ..store import models
 from . import credentials
@@ -219,34 +220,54 @@ def sign_in_with_link(
         )
         if request is None:
             raise LinkNotFound("link not found")
-        if request.consumed_at is not None:
-            raise LinkUsed("link already used")
-        if not credentials.is_active(request.expires_at, moment):
-            raise LinkExpired("link expired")
-        _require_email_sign_in(session, request.email)
-        result = sign_in(session, request.email, moment, member_limit)
-        consumed = session.execute(
-            update(models.LoginRequest)
-            .where(
-                models.LoginRequest.id == request.id,
-                models.LoginRequest.consumed_at.is_(None),
+        failure = _proof_failure(request, moment)
+        if failure:
+            _record_proof_failure(session, request.email, moment, "email_link", failure)
+        else:
+            _require_email_sign_in(session, request.email)
+            result = sign_in(session, request.email, moment, member_limit)
+            if not _consume_request(session, request.id, moment):
+                raise LinkUsed("link already used")
+            session_token, csrf_token = _issue_control_session(
+                session, result.user.id, moment
             )
-            .values(consumed_at=credentials.stamp(moment))
-        ).rowcount
-        if consumed != 1:
-            raise LinkUsed("link already used")
-        session_token, csrf_token = _issue_control_session(
-            session, result.user.id, moment
-        )
-        return SignIn(
-            session_token=session_token,
-            csrf_token=csrf_token,
-            user_id=result.user.id,
-            return_to=request.return_to,
-            login_request_id="",
-            login_request_hash=request.id,
-            result=result,
-        )
+            record_sign_in(session, result.user, moment, "email_link")
+            return SignIn(
+                session_token=session_token,
+                csrf_token=csrf_token,
+                user_id=result.user.id,
+                return_to=request.return_to,
+                login_request_id="",
+                login_request_hash=request.id,
+                result=result,
+            )
+    if failure == "used_proof":
+        raise LinkUsed("link already used")
+    raise LinkExpired("link expired")
+
+
+def _proof_failure(request: models.LoginRequest, now: datetime) -> str:
+    if request.consumed_at is not None:
+        return "used_proof"
+    if not credentials.is_active(request.expires_at, now):
+        return "expired_proof"
+    return ""
+
+
+def _record_proof_failure(
+    session: Session, email: str, now: datetime, method: str, reason: str,
+) -> None:
+    user = _user(session, email)
+    if user is not None and not is_removed(session, user.id):
+        record_sign_in(session, user, now, method, reason=reason)
+
+
+def _consume_request(session: Session, request_id: str, now: datetime) -> bool:
+    return session.execute(
+        update(models.LoginRequest)
+        .where(models.LoginRequest.id == request_id, models.LoginRequest.consumed_at.is_(None))
+        .values(consumed_at=credentials.stamp(now))
+    ).rowcount == 1
 
 
 def sign_in_with_code(
@@ -261,55 +282,66 @@ def sign_in_with_code(
     moment = _now(now)
     id_hash = credentials.hash_secret(request_id)
     code_hash = credentials.hash_secret(code)
-    sign_in_result: SignIn | None = None
-    mismatch = False
     with db.write() as session:
         request = session.scalar(
             select(models.LoginRequest).where(models.LoginRequest.id == id_hash)
         )
         if request is None:
             raise CodeNotFound("login request not found")
-        if request.consumed_at is not None:
-            raise CodeUsed("login request already used")
-        if not credentials.is_active(request.expires_at, moment):
-            raise CodeExpired("login request expired")
-        _require_email_sign_in(session, request.email)
-        if request.tries >= CODE_ATTEMPT_LIMIT:
-            raise CodeTooMany("too many code attempts")
-        request.tries += 1
-        if code_hash != request.code_hash:
-            mismatch = True
-        else:
-            result = sign_in(session, request.email, moment, member_limit)
-            consumed = session.execute(
-                update(models.LoginRequest)
-                .where(
-                    models.LoginRequest.id == request.id,
-                    models.LoginRequest.consumed_at.is_(None),
+        failure = _proof_failure(request, moment)
+        if not failure:
+            _require_email_sign_in(session, request.email)
+            if request.tries >= CODE_ATTEMPT_LIMIT:
+                raise CodeTooMany("too many code attempts")
+            request.tries += 1
+            if code_hash != request.code_hash:
+                failure = "invalid_code"
+            else:
+                result = sign_in(session, request.email, moment, member_limit)
+                if not _consume_request(session, request.id, moment):
+                    raise StoreInconsistent(
+                        "login request consumption raced another writer"
+                    )
+                session_token, csrf_token = _issue_control_session(
+                    session, result.user.id, moment
                 )
-                .values(consumed_at=credentials.stamp(moment))
-            ).rowcount
-            if consumed != 1:
-                raise StoreInconsistent(
-                    "login request consumption raced another writer"
+                record_sign_in(session, result.user, moment, "email_code")
+                return SignIn(
+                    session_token=session_token,
+                    csrf_token=csrf_token,
+                    user_id=result.user.id,
+                    return_to=request.return_to,
+                    login_request_id=request_id,
+                    login_request_hash=request.id,
+                    result=result,
                 )
-            session_token, csrf_token = _issue_control_session(
-                session, result.user.id, moment
+        _record_proof_failure(session, request.email, moment, "email_code", failure)
+    if failure == "used_proof":
+        raise CodeUsed("login request already used")
+    if failure == "expired_proof":
+        raise CodeExpired("login request expired")
+    raise CodeMismatch("incorrect code")
+
+
+def sign_out(db: Database, token: str, *, all_sessions: bool = False) -> None:
+    """Delete sessions and audit only while the initiating session is still live."""
+    now = _now(None)
+    with db.write() as session:
+        identity = credentials.control_session(session, token, now)
+        if identity is None:
+            return
+        where = (
+            models.Session.user_id == identity.user.id
+            if all_sessions else models.Session.id == identity.session.id
+        )
+        count = session.execute(delete(models.Session).where(where)).rowcount
+        if count:
+            scope = "all_sessions" if all_sessions else "current_session"
+            record_history(
+                session, identity.workspace.id, identity.user.id, "sign_out", now,
+                detail="Signed out of all sessions" if all_sessions else "Signed out of this session",
+                source="dashboard", outcome="completed", scope=scope, count=count,
             )
-            sign_in_result = SignIn(
-                session_token=session_token,
-                csrf_token=csrf_token,
-                user_id=result.user.id,
-                return_to=request.return_to,
-                login_request_id=request_id,
-                login_request_hash=request.id,
-                result=result,
-            )
-    if mismatch:
-        raise CodeMismatch("incorrect code")
-    if sign_in_result is None:
-        raise StoreInconsistent("login completed without a session")
-    return sign_in_result
 
 
 def pending_login_request(

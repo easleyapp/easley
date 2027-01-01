@@ -20,12 +20,13 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from .. import workspace_policy
+from ..audit import record_credential_revocation
 from ..membership import is_removed
 from ..store import models
 from ..workspace_policy import PolicyError
 from . import credentials
 from .login import SignIn
-from .passwords import hash_password, password_check_slot
+from .passwords import clear_member_sessions, hash_password, password_check_slot
 from .signup import (
     DEFAULT_MEMBER_LIMIT,
     IdentityError,
@@ -854,22 +855,21 @@ def accept_beta_invite(
                     models.InviteMetadata, token_hash
                 )
                 session.delete(proof)
-                session.execute(
+                proofs = session.execute(
                     update(models.LoginRequest)
                     .where(
                         models.LoginRequest.email == normalized,
                         models.LoginRequest.consumed_at.is_(None),
                     )
                     .values(consumed_at=stamp)
-                )
-                session.execute(
-                    delete(models.Session).where(models.Session.user_id == user.id)
-                )
-                session.execute(
-                    delete(models.HandoffCode).where(
-                        models.HandoffCode.user_id == user.id
-                    )
-                )
+                ).rowcount
+                sessions, handoffs = clear_member_sessions(session, user.id)
+                categories = [
+                    category for category, count in (
+                        ("proofs", proofs), ("sessions", sessions), ("handoffs", handoffs),
+                    ) if count
+                ]
+                record_credential_revocation(session, user, user.id, decision, "first_password", categories)
                 session_token, csrf_token = _issue_control_session(
                     session, user.id, decision
                 )
@@ -881,6 +881,7 @@ def accept_beta_invite(
                     decision,
                     detail="Accepted workspace invitation",
                     invite_id=metadata.id if metadata is not None else None,
+                    source="dashboard",
                 )
                 result = SignIn(
                     session_token=session_token,

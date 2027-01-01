@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import re
+import logging
 import secrets
 import threading
 from collections.abc import Callable, Collection, Iterator
@@ -19,10 +20,11 @@ from typing import TYPE_CHECKING
 
 from argon2.low_level import Type, hash_secret_raw
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .. import workspace_policy
-from ..audit import record_history
+from ..audit import record_credential_revocation, record_history, record_sign_in
 from ..membership import active_member_condition, is_removed
 from ..store import models
 from . import credentials
@@ -41,6 +43,8 @@ from .signup import (
 
 if TYPE_CHECKING:
     from ..store.database import Database
+
+_LOG = logging.getLogger(__name__)
 
 MIN_LENGTH = 8
 MAX_BYTES = 1024
@@ -325,6 +329,18 @@ def _same_hash(left: str, right: str) -> bool:
     return secrets.compare_digest(left.encode(), right.encode())
 
 
+def _record_invalid_password(
+    db: Database, user_id: int, now: datetime, method: str,
+) -> None:
+    try:
+        with db.write() as session:
+            user = session.get(models.User, user_id)
+            if user is not None and not is_removed(session, user_id):
+                record_sign_in(session, user, now, method, reason="invalid_password")
+    except SQLAlchemyError:
+        _LOG.warning("Could not audit a rejected password sign-in")
+
+
 def sign_in_with_admin_password(
     db: Database,
     email: str,
@@ -350,6 +366,7 @@ def sign_in_with_admin_password(
             raise PasswordLoginFailed("invalid password sign-in")
         encoded = credential[1]
         if not verify_password(encoded, plain):
+            _record_invalid_password(db, credential[0], moment, "admin_password")
             raise PasswordLoginFailed("invalid password sign-in")
         with db.write() as session:
             row = session.execute(
@@ -376,6 +393,7 @@ def sign_in_with_admin_password(
             session_token, csrf_token = _issue_control_session(
                 session, user.id, moment
             )
+            record_sign_in(session, user, moment, "admin_password")
             return SignIn(
                 session_token=session_token,
                 csrf_token=csrf_token,
@@ -416,6 +434,7 @@ def sign_in_with_member_password(
             raise PasswordLoginFailed("invalid password sign-in")
         encoded = credential[1]
         if not verify_password(encoded, plain):
+            _record_invalid_password(db, credential[0], moment, "member_password")
             raise PasswordLoginFailed("invalid password sign-in")
         with db.write() as session:
             row = session.execute(
@@ -444,6 +463,7 @@ def sign_in_with_member_password(
             session_token, csrf_token = _issue_control_session(
                 session, user.id, moment
             )
+            record_sign_in(session, user, moment, "member_password")
             return SignIn(
                 session_token=session_token,
                 csrf_token=csrf_token,
@@ -585,22 +605,24 @@ def password_reset_request(
 
 def revoke_member_credentials(
     session: Session, user_id: int, email: str, now: datetime
-) -> None:
+) -> list[str]:
     """Consume proofs and revoke remaining browser, grant and app credentials."""
     stamp = credentials.stamp(now)
-    for model in (models.PasswordResetRequest,):
-        session.execute(
-            update(model)
-            .where(model.user_id == user_id, model.consumed_at.is_(None))
-            .values(consumed_at=stamp)
+    proofs = session.execute(
+        update(models.PasswordResetRequest)
+        .where(
+            models.PasswordResetRequest.user_id == user_id,
+            models.PasswordResetRequest.consumed_at.is_(None),
         )
+        .values(consumed_at=stamp)
+    ).rowcount
     for model in (models.LoginRequest, models.SignupRequest):
-        session.execute(
+        proofs += session.execute(
             update(model)
             .where(model.email == email, model.consumed_at.is_(None))
             .values(consumed_at=stamp)
-        )
-    session.execute(
+        ).rowcount
+    proofs += session.execute(
         update(models.SignupSetup)
         .where(
             models.SignupSetup.email == email,
@@ -608,21 +630,35 @@ def revoke_member_credentials(
             models.SignupSetup.revoked_at.is_(None),
         )
         .values(revoked_at=stamp)
-    )
-    session.execute(delete(models.Session).where(models.Session.user_id == user_id))
-    session.execute(
-        delete(models.HandoffCode).where(models.HandoffCode.user_id == user_id)
-    )
-    session.execute(
+    ).rowcount
+    sessions, handoffs = clear_member_sessions(session, user_id)
+    grants = session.execute(
         update(models.OAuthToken)
         .where(
             models.OAuthToken.user_id == user_id,
             models.OAuthToken.revoked_at.is_(None),
         )
         .values(revoked_at=stamp)
+    ).rowcount
+    for model in (models.OAuthCode, models.OAuthRequest):
+        proofs += session.execute(delete(model).where(model.user_id == user_id)).rowcount
+    keys = session.execute(
+        delete(models.AppAccessKey).where(models.AppAccessKey.user_id == user_id)
+    ).rowcount
+    return [
+        category for category, count in (
+            ("proofs", proofs), ("sessions", sessions), ("handoffs", handoffs),
+            ("oauth_grants", grants), ("app_keys", keys),
+        ) if count
+    ]
+
+
+def clear_member_sessions(session: Session, user_id: int) -> tuple[int, int]:
+    """Remove a member's browser sessions and app handoffs."""
+    return (
+        session.execute(delete(models.Session).where(models.Session.user_id == user_id)).rowcount,
+        session.execute(delete(models.HandoffCode).where(models.HandoffCode.user_id == user_id)).rowcount,
     )
-    for model in (models.OAuthCode, models.OAuthRequest, models.AppAccessKey):
-        session.execute(delete(model).where(model.user_id == user_id))
 
 
 def complete_password_reset(
@@ -660,13 +696,14 @@ def complete_password_reset(
             ).rowcount
             if updated != 1:
                 raise PasswordResetUnavailable("password reset link unavailable")
-            revoke_member_credentials(
+            categories = revoke_member_credentials(
                 session, request.user_id, request.email, moment
             )
             record_history(
                 session, user.workspace_id, user.id, "member_password_reset", moment,
-                detail="Existing sessions, grants, and app keys revoked",
+                detail="Member password reset", source="dashboard", outcome="completed",
             )
+            record_credential_revocation(session, user, user.id, moment, "password_reset", categories)
             return PasswordResetResult(
                 user_id=request.user_id,
                 email=request.email,

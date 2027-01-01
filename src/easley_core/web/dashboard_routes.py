@@ -16,7 +16,7 @@ from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
@@ -24,7 +24,7 @@ from ..api_routes import _app_view, _list_apps, _parse_time
 from ..apps import catalog
 from ..apps.submissions import SubmissionError
 from .. import workspace_policy
-from ..identity import invites
+from ..identity import invites, login
 from ..identity.browser_routes import _clear_cookie, _clear_signup_cookies
 from ..identity.credentials import (
     Identity,
@@ -297,6 +297,7 @@ def _actor(identity: Identity) -> catalog.Actor:
         user_id=identity.user.id,
         can_read=True,
         can_manage=True,
+        audit_source="dashboard",
     )
 
 
@@ -1324,7 +1325,7 @@ async def connect_sign_out(request: Request) -> Response:
         )
     try:
         await run_in_threadpool(
-            _delete_session, state.database, identity.session.id
+            login.sign_out, state.database, read_cookie(state.config, request, "easley_session"),
         )
     except SQLAlchemyError:
         _LOG.error("dashboard: connect sign-out failed")
@@ -1349,13 +1350,6 @@ async def connect_sign_out(request: Request) -> Response:
 # ---------------------------------------------------------------------------
 # Workspace members and invitations
 # ---------------------------------------------------------------------------
-
-
-def _delete_session(database: Database, session_id: str) -> None:
-    with database.write() as session:
-        session.execute(
-            delete(models.Session).where(models.Session.id == session_id)
-        )
 
 
 def _parse_db_time(raw: str | None) -> datetime | None:

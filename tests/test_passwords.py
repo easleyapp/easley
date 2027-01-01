@@ -1,6 +1,7 @@
 import pytest
 from sqlalchemy import select
 
+from easley_core.audit import project_history
 from easley_core.identity import credentials, invites, passwords
 from easley_core.identity.signup import DEFAULT_MEMBER_LIMIT, member_usage
 from easley_core.store import models
@@ -346,6 +347,38 @@ def test_password_reset_revokes_every_listed_credential_without_auto_login(db):
         passwords.complete_password_reset(
             db, delivery.token, "another reset password", now=NOW
         )
+    with db.read() as session:
+        events = session.scalars(select(models.WorkspaceAdminEvent).order_by(
+            models.WorkspaceAdminEvent.id,
+        )).all()
+        assert [event.action for event in events] == [
+            "member_password_reset", "member_credentials_revoked",
+        ]
+        assert all(delivery.token not in event.detail for event in events)
+        revoked = project_history(events[-1], "member@example.com")
+        assert revoked["subject_user_id"] == user_id
+        assert set(revoked["credential_categories"]) == {
+            "sessions", "handoffs", "proofs", "oauth_grants", "app_keys",
+        }
+
+
+def test_password_audit_keeps_failed_subject_separate_from_actor(db):
+    workspace_id, user_id = _seed_account(db, "member@example.com")
+    for email in ("member@example.com", "unknown@example.com"):
+        with pytest.raises(passwords.PasswordLoginFailed, match="invalid password sign-in"):
+            passwords.sign_in_with_member_password(db, email, "wrong password", now=NOW)
+    passwords.sign_in_with_member_password(db, "member@example.com", "correct horse battery staple", now=NOW)
+    with db.read() as session:
+        events = session.scalars(select(models.WorkspaceAdminEvent).where(
+            models.WorkspaceAdminEvent.workspace_id == workspace_id,
+        ).order_by(models.WorkspaceAdminEvent.id)).all()
+        failure, success = [project_history(event, "member@example.com") for event in events]
+    assert failure["action"] == success["action"] == "sign_in"
+    assert failure["method"] == success["method"] == "member_password"
+    assert failure["actor_type"] == "unauthenticated"
+    assert failure["actor_id"] is failure["actor_email"] is None
+    assert failure["subject_user_id"] == user_id and failure["outcome"] == "failed"
+    assert success["actor_id"] == user_id and success["outcome"] == "completed"
 
 
 def test_workspace_invites_reserve_quota_and_accept_after_a_limit_reduction(db):

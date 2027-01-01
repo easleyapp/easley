@@ -5,11 +5,12 @@ import pytest
 from sqlalchemy import select
 
 from easley_core.apps.executor import DeployInterrupted, Executor, VerifiedRelease
+from easley_core.audit import project_history
 from easley_core.gateway import serving_decision
 from easley_core.source.locks import Manager, runtime_key
 from easley_core.source.package import pack
 from easley_core.store.database import Database
-from easley_core.store.models import App, AppOperation
+from easley_core.store.models import App, AppOperation, WorkspaceAdminEvent
 
 pytestmark = pytest.mark.p3
 
@@ -61,11 +62,68 @@ def test_failed_deploy_serves_only_a_still_proven_previous_release(
 
         with pytest.raises(DeployInterrupted):
             executor.run(operation_id, Event())
+        executor.run(operation_id, Event())
 
         with database.read() as session:
             app = session.get(App, app_id)
             assert app.active_version == previous.version
             assert serving_decision(app).available is old_release_proven
-            assert session.get(AppOperation, operation_id).state == "failed"
+            operation = session.get(AppOperation, operation_id)
+            assert operation.state == "failed"
+            event = session.scalars(select(WorkspaceAdminEvent).where(
+                WorkspaceAdminEvent.action == "app_deploy_finished",
+            )).one()
+            result = project_history(event, "creator@example.com")
+            assert result["operation_id"] == operation_id
+            assert result["source_version"] == operation.source_version
+            assert result["app_id"] == app_id
+            assert result["outcome"] == "failed"
+            assert result["source"] == result["actor_type"] == "system"
+    finally:
+        database.close()
+
+
+@pytest.mark.parametrize("abandoned", [False, True], ids=["skipped-claim", "abandoned-build"])
+def test_terminal_deploy_records_audit_without_reaching_provider(core_sample, tmp_path, abandoned):
+    database_path = tmp_path / "executor.db"
+    database_path.write_bytes((core_sample / "core.db").read_bytes())
+    database = Database(database_path)
+    locks = Manager(tmp_path / "locks")
+    try:
+        with database.write() as session:
+            app = session.scalar(select(App).where(App.name == "acme-portal"))
+            operation = session.scalars(
+                select(AppOperation)
+                .where(AppOperation.app_id == app.id, AppOperation.kind == "deploy")
+                .order_by(AppOperation.id.desc())
+            ).first()
+            operation_id = operation.id
+            if abandoned:
+                operation.state = "running"
+                operation.stage = "deploy"
+            else:
+                operation.state = "queued"
+                app.current_version += 1
+        executor = Executor(
+            database,
+            FailedDeployment(None),
+            lambda identity, cancel: locks.acquire(runtime_key(identity), cancel=cancel),
+            lambda *_: pytest.fail("Unexpected deployment execution"),
+            delete_storage=lambda *_: pytest.fail("Unexpected deletion"),
+        )
+        for _ in range(2):
+            if abandoned:
+                executor.recover_abandoned(lambda identity: locks.try_acquire(runtime_key(identity)))
+            else:
+                executor.run(operation_id, Event())
+        with database.read() as session:
+            operation = session.get(AppOperation, operation_id)
+            assert operation.state == ("failed" if abandoned else "skipped")
+            event = session.scalars(select(WorkspaceAdminEvent).where(
+                WorkspaceAdminEvent.action == "app_deploy_finished",
+            )).one()
+            result = project_history(event, "creator@example.com")
+            assert result["operation_id"] == operation.id
+            assert result["outcome"] == operation.state
     finally:
         database.close()

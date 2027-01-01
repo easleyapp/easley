@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import func, select
 
+from easley_core.audit import project_history
 from easley_core.identity import login, signup
 from easley_core.identity.credentials import hash_secret, stamp
 from easley_core.store import models
@@ -301,12 +302,28 @@ def test_login_honours_reservations_and_activates_operator_approvals(db):
     assert activated.result.workspace.kind == "personal"
     assert activated.result.workspace.name == "Approved Studio"
     assert activated.result.workspace.owner_email == "approved@gmail.com"
+    expired = login.start_login(db, "owner@example.com", now=BASE + timedelta(minutes=6))
+    with pytest.raises(signup.LinkExpired):
+        login.sign_in_with_link(db, expired.link_token, now=BASE + timedelta(hours=1))
     with db.read() as session:
         admission = session.scalar(
             select(models.PersonalWorkspaceAdmission).where(
                 models.PersonalWorkspaceAdmission.email == "approved@gmail.com"
             )
         )
+        records = session.scalars(select(models.WorkspaceAdminEvent).where(
+            models.WorkspaceAdminEvent.action == "sign_in",
+        ).order_by(models.WorkspaceAdminEvent.id)).all()
+        events = [project_history(record, "account@example.com") for record in records]
+        assert [(event["method"], event["outcome"]) for event in events] == [
+            ("email_code", "completed"), ("email_code", "failed"),
+            ("email_link", "completed"), ("email_link", "failed"),
+        ]
+        assert events[1]["subject_user_id"] == signed_in.user_id
+        assert events[1]["reason"] == "used_proof"
+        assert events[-1]["subject_user_id"] == owner_id
+        assert events[-1]["reason"] == "expired_proof"
+        assert all(expired.link_token not in row.detail and start.request_id not in row.detail for row in records)
     assert admission is not None
     assert admission.activated_workspace_id == activated.result.workspace.id
     assert count(db, models.WorkspaceAdmission) == 1

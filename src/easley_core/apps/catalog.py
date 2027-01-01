@@ -16,7 +16,7 @@ import hashlib
 import json
 import re
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar
 
@@ -24,7 +24,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..audit import record_history
+from ..audit import AuditSource, record_history
 from ..identity.credentials import stamp
 from ..membership import active_member_condition, is_removed
 from ..store import models
@@ -244,6 +244,7 @@ class Actor:
     can_manage: bool = False
     can_use: bool = False
     operator: bool = False
+    audit_source: AuditSource = field(default="unknown", compare=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -812,8 +813,11 @@ def create_app(
             finished_at=stamp(moment),
         )
         session.add(operation)
-        record_history(session, row.workspace_id, actor.user_id, "app_created", moment, detail=row.id)
         session.flush()
+        record_history(
+            session, row.workspace_id, actor.user_id, "app_created", moment,
+            detail=row.id, source=actor.audit_source, app_id=row.id, operation_id=operation.id,
+        )
         return CreateAppResult(
             app=_app(row),
             operation=_operation(operation),
@@ -869,6 +873,8 @@ def set_visibility(
         record_history(
             session, row.workspace_id, actor.user_id, "app_visibility_changed", moment,
             detail=f"{row.id}: {'public' if public else 'private'}",
+            source=actor.audit_source, app_id=row.id,
+            before={"public": not public}, after={"public": public},
         )
         session.flush()
         return _app(row)
@@ -913,6 +919,8 @@ def set_team_editing(
         record_history(
             session, row.workspace_id, actor.user_id, "app_team_editing_changed", moment,
             detail=f"{row.id}: {'enabled' if enabled else 'disabled'}",
+            source=actor.audit_source, app_id=row.id,
+            before={"team_editing": not enabled}, after={"team_editing": enabled},
         )
         session.flush()
         return _app(row)
@@ -1046,13 +1054,14 @@ def begin_lifecycle(
         session.add(operation)
         session.flush()
 
+        record_history(
+            session, row.workspace_id, actor.user_id, f"app_{action}_requested", moment,
+            detail=f"{row.id}, operation {operation.id}",
+            source=actor.audit_source, app_id=row.id, operation_id=operation.id,
+            source_version=operation.source_version,
+        )
         if action == OPERATION_DELETE:
-            session.execute(
-                delete(models.AppAccessKey).where(
-                    models.AppAccessKey.app_id == app_id
-                )
-            )
-            detach_custom_domains(session, app_id, moment)
+            revoke_deleted_app_access(session, operation, moment, source=actor.audit_source)
 
         operation.result_metadata = json.dumps(
             {
@@ -1074,10 +1083,6 @@ def begin_lifecycle(
         row.lifecycle_stage = stage
         row.lifecycle_detail = ""
         row.updated_at = stamp(moment)
-        record_history(
-            session, row.workspace_id, actor.user_id, f"app_{action}_requested", moment,
-            detail=f"{row.id}, operation {operation.id}",
-        )
         session.flush()
         return LifecycleResult(app=_app(row), operation=_operation(operation))
 
@@ -1131,6 +1136,8 @@ def queue_retry(
         record_history(
             session, app.workspace_id, actor.user_id, "app_retry_requested", moment,
             detail=f"{app.id}, operation {operation.id}",
+            source=actor.audit_source, app_id=app.id, operation_id=operation.id,
+            source_version=operation.source_version,
         )
         return operation
 
@@ -1486,9 +1493,35 @@ def _terminal_domain_receipts(
     )
 
 
+def revoke_deleted_app_access(
+    session: Session, operation: models.AppOperation, moment: datetime, *, source: AuditSource,
+) -> None:
+    keys = session.execute(
+        delete(models.AppAccessKey).where(models.AppAccessKey.app_id == operation.app_id)
+    ).rowcount
+    domains = detach_custom_domains(session, operation.app_id, moment)
+    if not (keys or domains):
+        return
+    actor = session.get(models.User, operation.actor_id)
+    if actor is None or actor.workspace_id != operation.workspace_id:
+        return
+    for action, count, label in (
+        ("app_keys_revoked", keys, "App keys revoked"),
+        ("app_domains_detached", domains, "Domain registrations detached"),
+    ):
+        if count:
+            record_history(
+                session, operation.workspace_id, actor.id, action, moment,
+                detail=f"{label}: {count}", source=source, outcome="completed",
+                actor_type="system" if source == "system" else "account",
+                app_id=operation.app_id, operation_id=operation.id, count=count,
+                reason="app_deleted",
+            )
+
+
 def detach_custom_domains(
     session: Session, app_id: str, moment: datetime
-) -> None:
+) -> int:
     """Revoke custom-domain authority for an app in the caller's transaction."""
     groups = session.scalars(
         select(models.CustomDomainGroup.id).where(
@@ -1530,6 +1563,7 @@ def detach_custom_domains(
                 updated_at=stamp(moment),
             )
         )
+    return len(groups)
 
 
 def _creation_conflict(exc: IntegrityError) -> CatalogError:
