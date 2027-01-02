@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
@@ -103,6 +106,217 @@ def _seed_sessions(database: Database) -> int:
         record_history(session, personal.id, operator.id, "hosting_changed", now)
         record_history(session, personal.id, owner.id, "invite_created", now - timedelta(days=15))
         return workspace.id
+
+
+def test_audit_filters_share_owner_and_admin_projection(tmp_path, monkeypatch):
+    config = _config(tmp_path)
+    app = create_app(config)
+    with TestClient(app, base_url=config.base_url, follow_redirects=False) as client:
+        database = app.state.database
+        member_workspace = _seed_sessions(database)
+        now = datetime.now(UTC)
+        with database.read() as session:
+            owner = session.scalar(select(models.User).where(models.User.email == "owner@example.net"))
+            member = session.scalar(select(models.User).where(models.User.email == "member@example.org"))
+            operator = session.scalar(select(models.User).where(models.User.email == "operator@gmail.com"))
+            owner_workspace = owner.workspace_id
+            operator_workspace = operator.workspace_id
+            operator_id = operator.id
+            owner_id = owner.id
+            member_id = member.id
+        owner_actor = catalog.Actor(owner_workspace, owner_id, can_manage=True)
+        app_id = catalog.create_app(database, owner_actor, "studio", "studio", now, now=now).app.id
+        deleted_app = catalog.create_app(
+            database, owner_actor, "archive", "archive", now, now=now,
+        ).app.id
+        other_app = catalog.create_app(
+            database, catalog.Actor(member_workspace, member_id, can_manage=True),
+            "other-app", "other-app", now, now=now,
+        ).app.id
+        with database.write() as session:
+            session.get(models.App, deleted_app).deleted_at = stamp(now)
+            for workspace, actor, time, target, source in (
+                (owner_workspace, owner_id, now, app_id, "mcp"),
+                (owner_workspace, owner_id, now, app_id, "api"),
+                (owner_workspace, owner_id, now, deleted_app, "mcp"),
+                (owner_workspace, owner_id, now - timedelta(days=1), app_id, "mcp"),
+                (member_workspace, member_id, now, other_app, "mcp"),
+            ):
+                record_history(
+                    session, workspace, actor, "app_source_published", time,
+                    app_id=target, source=source, operation_id=12, source_version=2,
+                )
+            record_history(
+                session, owner_workspace, operator_id, "member_credentials_revoked", now,
+                source="dashboard", subject_user_id=owner_id,
+            )
+            record_history(
+                session, owner_workspace, owner_id, "member_credentials_revoked", now,
+                source="dashboard", subject_user_id=operator_id,
+            )
+
+        pages = {}
+        render = app.state.renderer.render
+
+        def capture_page(template, data):
+            if template in {"workspace_audit.html", "admin_workspace.html"}:
+                pages[template] = data
+            return render(template, data)
+
+        monkeypatch.setattr(app.state.renderer, "render", capture_page)
+        date = now.date().isoformat()
+        filters = {
+            "from": date, "to": date, "actor": "OWNER@example.net", "app_id": app_id,
+            "action": "app_source_published", "outcome": "accepted", "source": "mcp",
+        }
+        owner_page = "/workspace/audit"
+        owner_export = f"{owner_page}/export"
+        admin_page = f"/admin/workspaces/{owner_workspace}"
+        admin_export = f"{admin_page}/audit/export"
+
+        client.cookies.set("easley_session", "member-session", path="/")
+        for path in (owner_page, owner_export, admin_page, admin_export):
+            assert client.get(path, params=filters).status_code == 403
+
+        client.cookies.set("easley_session", "owner-session", path="/")
+        assert client.get(owner_page, params=filters).status_code == 200
+        response = client.get(owner_export, params=filters)
+        assert response.status_code == 200
+        [published] = response.json()["events"]
+        assert published["app_id"] == app_id and published["operation_id"] == 12
+        owner_context = pages["workspace_audit.html"]
+        [owner_event] = owner_context.history
+        assert owner_event.id == published["id"]
+        assert dict(owner_event.target_items)["App"] == "studio"
+        assert dict(owner_context.audit_app_options) == {
+            deleted_app: "archive (deleted)", app_id: "studio",
+        }
+        actions = dict(owner_context.audit_action_options)
+        assert set(actions) == {
+            "app_created", "app_source_published", "hosting_changed", "member_credentials_revoked",
+        }
+        [archived] = client.get(owner_export, params={
+            **filters, "app_id": deleted_app,
+        }).json()["events"]
+        assert archived["app_id"] == deleted_app
+        assert client.get(admin_export, params=filters).status_code == 403
+
+        policy_filter = {"action": "hosting_changed"}
+        [masked] = client.get(owner_export, params=policy_filter).json()["events"]
+        assert masked["actor_id"] is None
+        assert masked["actor_email"] == "Installation administrator"
+        by_operator = {**policy_filter, "actor": "operator"}
+        assert client.get(owner_export, params=by_operator).json()["events"] == []
+        subjects = client.get(owner_export, params={
+            "action": "member_credentials_revoked",
+        }).json()["events"]
+        assert [(event["actor_id"], event["subject_user_id"]) for event in subjects] == [
+            (owner_id, None), (None, owner_id),
+        ]
+
+        client.cookies.set("easley_session", "operator-session", path="/")
+        other_cursors = {"after": app_id, "member_after": "before@example.net"}
+        history_cursor = str(published["id"] + 1)
+        assert client.get(admin_page, params={
+            **filters, **other_cursors, "history_before": history_cursor,
+        }).status_code == 200
+        admin_context = pages["admin_workspace.html"]
+        assert [event.id for event in admin_context.history] == [published["id"]]
+        assert admin_context.audit_app_options == owner_context.audit_app_options
+        assert admin_context.audit_action_options == owner_context.audit_action_options
+        for path, values in (
+            (admin_context.history_newest_url, {**filters, **other_cursors}),
+            (admin_context.members_first_url, {
+                **filters, "after": app_id, "history_before": history_cursor,
+            }),
+            (admin_context.audit_clear_url, other_cursors),
+            (admin_context.audit_export_csv_url, {**filters, "format": "csv"}),
+        ):
+            assert parse_qs(urlsplit(path).query) == {key: [value] for key, value in values.items()}
+        assert client.get(admin_export, params=filters).json()["events"] == [published]
+        [unmasked] = client.get(admin_export, params=by_operator).json()["events"]
+        assert unmasked["id"] == masked["id"] and unmasked["actor_id"] == operator_id
+        assert client.get(f"/admin/workspaces/{operator_workspace}/audit/export").status_code == 404
+        with database.read() as session:
+            assert session.scalar(select(models.WorkspaceAdminEvent.id).where(
+                models.WorkspaceAdminEvent.action == "audit_exported",
+            )) is None
+
+
+def test_audit_routes_reject_invalid_filters_and_duplicate_cursors(tmp_path):
+    config = _config(tmp_path)
+    app = create_app(config)
+    with TestClient(app, base_url=config.base_url, follow_redirects=False) as client:
+        workspace_id = _seed_sessions(app.state.database)
+        for path, token, cursor in (
+            ("/workspace/audit", "owner-session", "before"),
+            ("/workspace/audit/export", "owner-session", "before"),
+            (f"/admin/workspaces/{workspace_id}", "operator-session", "history_before"),
+            (f"/admin/workspaces/{workspace_id}/audit/export", "operator-session", "before"),
+        ):
+            client.cookies.set("easley_session", token, path="/")
+            for query in (
+                {"from": "2026-02-30"},
+                {"from": "2026-12-05", "to": "2026-12-01"},
+                {"actor": "x" * 321},
+                {"app_id": "invalid"},
+                [("source", "api"), ("source", "mcp")],
+                [(cursor, "1"), (cursor, "2")],
+            ):
+                assert client.get(path, params=query).status_code == 400
+            if path.endswith("/export"):
+                for query in (
+                    {"format": "pdf"}, {"format": ""}, [("format", "json"), ("format", "csv")],
+                ):
+                    assert client.get(path, params=query).status_code == 400
+
+
+def test_csv_audit_export_continues_with_same_filters(tmp_path):
+    config = _config(tmp_path)
+    app = create_app(config)
+    with TestClient(app, base_url=config.base_url, follow_redirects=False) as client:
+        database = app.state.database
+        _seed_sessions(database)
+        now = datetime.now(UTC)
+        app_id = "app_" + "c" * 32
+        detail = 'Report café, "rev 1"\nReady'
+        with database.write() as session:
+            owner = session.scalar(select(models.User).where(models.User.email == "owner@example.net"))
+            for number in range(1001):
+                record_history(
+                    session, owner.workspace_id, owner.id, "app_source_published", now,
+                    detail=detail, source="api", app_id=app_id, source_version=number + 1,
+                )
+            record_history(
+                session, owner.workspace_id, owner.id, "app_source_published", now,
+                source="mcp", app_id=app_id,
+            )
+
+        client.cookies.set("easley_session", "owner-session", path="/")
+        path = "/workspace/audit/export"
+        filters = {"format": "csv", "source": "api", "app_id": app_id}
+        response = client.get(path, params=filters)
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/csv")
+        assert response.headers["content-disposition"].endswith('.csv"')
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert "no-store" in response.headers["cache-control"]
+        rows = list(csv.DictReader(io.StringIO(response.text, newline="")))
+        assert len(rows) == 1000
+        assert rows[0]["detail"] == detail
+        assert all(row["source"] == "api" and row["app_id"] == app_id for row in rows)
+        match = re.fullmatch(r'<([^>]+)>; rel="next"', response.headers["link"])
+        assert match
+        continuation = urlsplit(match[1])
+        assert continuation.path == path
+        assert parse_qs(continuation.query) == {
+            **{name: [value] for name, value in filters.items()},
+            "before": [rows[-1]["id"]],
+        }
+        following = client.get(match[1])
+        assert following.status_code == 200 and "link" not in following.headers
+        [last] = list(csv.DictReader(io.StringIO(following.text, newline="")))
+        assert last["source_version"] == "1" and int(last["id"]) < int(rows[-1]["id"])
 
 
 def test_session_audit_records_only_successful_sign_outs(tmp_path):

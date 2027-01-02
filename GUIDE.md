@@ -116,9 +116,19 @@ while it is valid. For an administrator password, use
 ### Workspace audit log
 
 Personal workspace owners can open **Members → Audit log**. Installation
-administrators can open the log from a workspace in `/admin`. Select
-**Export audit log (JSON)** for up to 1,000 entries per page. Follow `next`
-to read the rest of the past 14 days. Older records remain in the database.
+administrators can open the log from a workspace in `/admin`. Filter by UTC
+date range, actor, app, action, outcome, or source. Both dates include the
+entire UTC day. Search for an actor by email or by the name before `@` (for
+example, `Jane Doe` matches `jane.doe@example.com`). Choose an app by name,
+including deleted apps with recent events. Workspace owners see outside
+administrators as **Installation administrator** and cannot search for their
+identity. Clear the filters to see all available entries.
+
+The JSON and CSV downloads use the same filters and permissions as the page.
+JSON is the default and includes a `next` URL when another page is available.
+For both formats, follow the `Link` response header with `rel="next"` to
+continue. Each download contains up to 1,000 events from the past 14 days.
+Older records remain in the database.
 
 Audit events record sign-ins and credential changes, workspace administration,
 app changes, and custom-domain registration and serving transitions. A failed

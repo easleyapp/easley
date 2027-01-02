@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from .. import membership, workspace_policy
+from ..audit import AUDIT_OUTCOMES, AUDIT_SOURCES, AuditFilter
 from ..identity import credentials, invites
 from ..identity import signup as signup_service
 from ..identity.admin import InvalidAdminEmail
@@ -43,7 +44,14 @@ from ..mail import Message
 from ..maintenance import workspaces
 from ..store import models
 from ..workspace_policy import PolicyConflict, PolicyError
-from .audit_view import audit_cursor, audit_entries, audit_export
+from .audit_view import (
+    audit_entries,
+    audit_export,
+    audit_url,
+    parse_audit_cursor,
+    parse_audit_filters,
+    parse_audit_format,
+)
 from .context import (
     AdminData,
     AdminInvitation,
@@ -53,6 +61,7 @@ from .context import (
     AdminWorkspaceApp,
     AdminWorkspaceData,
     AdminWorkspaceMember,
+    AuditFilterView,
     PageChrome,
     access_mode_label,
 )
@@ -61,6 +70,8 @@ from .context import day_time
 router = APIRouter()
 _LOG = logging.getLogger(__name__)
 
+_AUDIT_OUTCOME_OPTIONS = tuple(sorted(AUDIT_OUTCOMES))
+_AUDIT_SOURCE_OPTIONS = tuple(sorted(AUDIT_SOURCES))
 _READ = ["GET", "HEAD"]
 _HEADERS = {
     "Cache-Control": "no-store",
@@ -237,21 +248,87 @@ def export_workspace_audit(request: Request, workspace_id: str) -> Response:
         return denied
     assert identity is not None
     parsed = _parse_digits(workspace_id)
-    before = audit_cursor(request.query_params.get("before", ""))
     if parsed is None or parsed < 1:
         return _admin_read_error(request)
-    if before is None:
+    try:
+        filters = parse_audit_filters(request.query_params)
+    except ValueError:
+        return _error_page(request, 400, "That audit filter is not valid.")
+    try:
+        before = parse_audit_cursor(request.query_params, "before")
+    except ValueError:
         return _error_page(request, 400, "That audit cursor is invalid.")
+    try:
+        export_format = parse_audit_format(request.query_params)
+    except ValueError:
+        return _error_page(request, 400, "That audit download format is not valid.")
     state = request.app.state
     with state.database.read() as session:
         token = read_cookie(state.config, request, "easley_session")
         current = credentials.control_session(session, token, credentials.utcnow())
         if current is None or current.user.id != identity.user.id:
             return _redirect("/admin/login")
+        if not state.config.is_admin(current.user.email):
+            return _error_page(
+                request, 403, "You do not have access to Easley admin."
+            )
         workspace = session.get(models.Workspace, parsed)
         if workspace is None or workspace_policy.get_policy(session, workspace).scope == "operator":
             return _admin_read_error(request)
-        return audit_export(session, parsed, before, f"/admin/workspaces/{parsed}/audit/export")
+        return audit_export(
+            session,
+            parsed,
+            before,
+            f"/admin/workspaces/{parsed}/audit/export",
+            filters=filters,
+            export_format=export_format,
+        )
+
+
+def _workspace_page_links(
+    workspace_id: int,
+    *,
+    after: str,
+    next_after: str,
+    member_after: str,
+    next_member_after: str,
+    history_before: int,
+    history_next_before: int,
+    filters: AuditFilter,
+) -> dict[str, object]:
+    path = f"/admin/workspaces/{workspace_id}"
+    filter_values = filters.as_params()
+    other_cursors = {key: value for key, value in (
+        ("after", after), ("member_after", member_after),
+    ) if value}
+    page_params = {**other_cursors, **filter_values}
+    if history_before:
+        page_params["history_before"] = str(history_before)
+
+    def page_link(fragment: str, **cursors: str) -> str:
+        return audit_url(path, {**page_params, **cursors}, fragment=fragment)
+
+    export_path = f"{path}/audit/export"
+    return {
+        "audit_filters": AuditFilterView.from_params(filter_values),
+        "audit_form_action": f"{path}#workspace-history",
+        "audit_clear_url": audit_url(path, other_cursors, fragment="workspace-history"),
+        "audit_export_json_url": audit_url(export_path, {**filter_values, "format": "json"}),
+        "audit_export_csv_url": audit_url(export_path, {**filter_values, "format": "csv"}),
+        "audit_hidden_fields": list(other_cursors.items()),
+        "audit_outcome_options": _AUDIT_OUTCOME_OPTIONS,
+        "audit_source_options": _AUDIT_SOURCE_OPTIONS,
+        "history_newest_url": page_link("workspace-history", history_before=""),
+        "history_older_url": (
+            page_link("workspace-history", history_before=str(history_next_before))
+            if history_next_before
+            else ""
+        ),
+        "apps_first_url": page_link("workspace-apps", after=""),
+        "apps_more_url": page_link("workspace-apps", after=next_after),
+        "members_first_url": page_link("workspace-invitations", member_after=""),
+        "members_more_url": page_link("workspace-invitations", member_after=next_member_after),
+    }
 
 
 def _render_workspace_page(
@@ -263,9 +340,11 @@ def _render_workspace_page(
     after: str = "",
     member_after: str = "",
     history_before: int = 0,
+    audit_filters: AuditFilter | None = None,
     overrides: dict[str, object] | None = None,
 ) -> Response:
     state = request.app.state
+    filters = audit_filters or AuditFilter()
     try:
         workspace = workspaces.workspace_by_id(state.database, workspace_id)
     except workspaces.AdminNotFound:
@@ -301,15 +380,34 @@ def _render_workspace_page(
         )
         now = datetime.now(UTC)
         with state.database.read() as session:
+            token = read_cookie(state.config, request, "easley_session")
+            current = credentials.control_session(
+                session, token, credentials.utcnow()
+            )
+            if current is None or current.user.id != identity.user.id:
+                return _redirect("/admin/login")
+            if not state.config.is_admin(current.user.email):
+                return _error_page(
+                    request, 403, "You do not have access to Easley admin."
+                )
+            live_workspace = session.get(models.Workspace, workspace_id)
+            if live_workspace is None:
+                return _admin_read_error(request)
+            workspace = live_workspace
             policy = workspace_policy.get_policy(session, workspace)
+            if policy.scope == "operator":
+                return _admin_read_error(request)
             policy_scope = policy.scope
             join_mode = policy.join_mode
             admitted_domain = policy.admitted_domain or ""
             custom_domains_enabled = bool(policy.custom_domains_enabled)
             policy_revision = policy.revision
             invitations = _admin_invitations(session, workspace.id, now)
-            history, history_next = audit_entries(
-                session, workspace.id, history_before
+            audit = audit_entries(
+                session,
+                workspace.id,
+                history_before,
+                filters=filters,
             )
             usage = signup_service.member_usage(
                 session,
@@ -337,6 +435,16 @@ def _render_workspace_page(
             configured = bool(service.hosting_status(workspace.id).installation_available)
         except Exception:
             _LOG.warning("admin: read domain hosting status failed")
+    links = _workspace_page_links(
+        workspace.id,
+        after=after,
+        next_after=next_after,
+        member_after=member_after,
+        next_member_after=next_member,
+        history_before=history_before,
+        history_next_before=audit.next_before,
+        filters=filters,
+    )
     data = AdminWorkspaceData(
         chrome=_workspace_page_headers(csrf, identity),
         workspace=AdminWorkspace(
@@ -407,9 +515,12 @@ def _render_workspace_page(
         ),
         available_places=usage.remaining,
         invitations=invitations,
-        history=history,
+        history=audit.events,
         history_before=history_before,
-        history_next_before=history_next,
+        history_next_before=audit.next_before,
+        audit_app_options=audit.app_options,
+        audit_action_options=audit.action_options,
+        **links,
         join_mode_label=access_mode_label(join_mode, admitted_domain),
         scope_label={
             "operator": "Operator workspace",
@@ -527,8 +638,15 @@ def admin_workspace(request: Request, workspace_id: str) -> Response:
             return _error_page(request, 400, "That member page is not valid.")
         if len(member_after) > 254:
             return _error_page(request, 400, "That member page is not valid.")
-    history_before = audit_cursor(request.query_params.get("history_before", ""))
-    if history_before is None:
+    try:
+        audit_filters = parse_audit_filters(request.query_params)
+    except ValueError:
+        return _error_page(request, 400, "That audit filter is not valid.")
+    try:
+        history_before = parse_audit_cursor(
+            request.query_params, "history_before"
+        )
+    except ValueError:
         return _error_page(request, 400, "That history page is not valid.")
     return _render_workspace_page(
         request,
@@ -537,6 +655,7 @@ def admin_workspace(request: Request, workspace_id: str) -> Response:
         after=after,
         member_after=member_after,
         history_before=history_before,
+        audit_filters=audit_filters,
     )
 
 

@@ -167,8 +167,8 @@
 <p class="ui-card mt-3 p-6 text-inksoft">{% if page.member_after %}No members on this page.{% else %}This workspace has no members yet.{% endif %}</p>
 {% endif %}
 {% if page.member_after or page.next_member_after %}<nav aria-label="Member pages" class="mt-4 flex flex-wrap gap-4 text-sm font-medium">
-{% if page.member_after %}<a href="/admin/workspaces/{{ page.workspace.id }}{% if page.after %}?after={{ page.after }}{% endif %}#workspace-invitations" class="text-inksoft underline underline-offset-4 hover:text-ink">First page</a>{% endif %}
-{% if page.next_member_after %}<a href="/admin/workspaces/{{ page.workspace.id }}?member_after={{ page.next_member_after }}{% if page.after %}&amp;after={{ page.after }}{% endif %}#workspace-invitations" class="text-inksoft underline underline-offset-4 hover:text-ink">More members</a>{% endif %}
+{% if page.member_after and page.members_first_url %}<a href="{{ page.members_first_url }}" class="text-inksoft underline underline-offset-4 hover:text-ink">First page</a>{% endif %}
+{% if page.next_member_after and page.members_more_url %}<a href="{{ page.members_more_url }}" class="text-inksoft underline underline-offset-4 hover:text-ink">More members</a>{% endif %}
 </nav>{% endif %}
 </section>
 
@@ -256,19 +256,14 @@
 <p class="ui-card mt-6 p-6 text-inksoft">{% if page.after %}No apps on this page.{% else %}This workspace has no apps yet.{% endif %}</p>
 {% endif %}
 {% if page.after or page.next_after %}<nav aria-label="App pages" class="mt-6 flex flex-wrap gap-4 text-sm font-medium">
-{% if page.after %}<a href="/admin/workspaces/{{ page.workspace.id }}{% if page.member_after %}?member_after={{ page.member_after }}{% endif %}#workspace-apps" class="text-inksoft underline underline-offset-4 hover:text-ink">First page</a>{% endif %}
-{% if page.next_after %}<a href="/admin/workspaces/{{ page.workspace.id }}?after={{ page.next_after }}{% if page.member_after %}&amp;member_after={{ page.member_after }}{% endif %}#workspace-apps" class="text-inksoft underline underline-offset-4 hover:text-ink">More apps</a>{% endif %}
+{% if page.after and page.apps_first_url %}<a href="{{ page.apps_first_url }}" class="text-inksoft underline underline-offset-4 hover:text-ink">First page</a>{% endif %}
+{% if page.next_after and page.apps_more_url %}<a href="{{ page.apps_more_url }}" class="text-inksoft underline underline-offset-4 hover:text-ink">More apps</a>{% endif %}
 </nav>{% endif %}
 </section>
 
 <section id="workspace-history" aria-labelledby="workspace-history-title" class="mt-10 scroll-mt-6">
 <h2 id="workspace-history-title" class="home-subheading">Audit log</h2>
-{% set audit_export_url = "/admin/workspaces/" ~ page.workspace.id ~ "/audit/export" %}
 {% include "partials/audit_entries.html" %}
-{% if page.history_before or page.history_next_before %}<nav aria-label="History pages" class="mt-5 flex flex-wrap gap-4 text-sm font-medium">
-{% if page.history_before %}<a href="/admin/workspaces/{{ page.workspace.id }}#workspace-history" class="text-inksoft underline underline-offset-4 hover:text-ink">Newest entries</a>{% endif %}
-{% if page.history_next_before %}<a href="/admin/workspaces/{{ page.workspace.id }}?history_before={{ page.history_next_before }}#workspace-history" class="text-inksoft underline underline-offset-4 hover:text-ink">Older entries</a>{% endif %}
-</nav>{% endif %}
 </section>
 {% include "partials/copy_script.html" %}
 {% endblock %}

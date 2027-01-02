@@ -23,6 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from ..api_routes import _app_view, _list_apps, _parse_time
 from ..apps import catalog
 from ..apps.submissions import SubmissionError
+from ..audit import AUDIT_OUTCOMES, AUDIT_SOURCES, AuditFilter
 from .. import workspace_policy
 from ..identity import invites, login
 from ..identity.browser_routes import _clear_cookie, _clear_signup_cookies
@@ -56,6 +57,7 @@ from ..web.chrome import PageChrome
 from ..web.context import (
     AdminHistoryEvent,
     AppView,
+    AuditFilterView,
     ConnectData,
     ConnectionRecoveryData,
     DeleteConfirmData,
@@ -67,11 +69,20 @@ from ..web.context import (
     WorkspaceMembersData,
     WorkspaceQuota,
 )
-from .audit_view import audit_cursor, audit_entries, audit_export
+from .audit_view import (
+    audit_entries,
+    audit_export,
+    audit_url,
+    parse_audit_cursor,
+    parse_audit_filters,
+    parse_audit_format,
+)
 
 router = APIRouter()
 _LOG = logging.getLogger(__name__)
 
+_AUDIT_OUTCOME_OPTIONS = tuple(sorted(AUDIT_OUTCOMES))
+_AUDIT_SOURCE_OPTIONS = tuple(sorted(AUDIT_SOURCES))
 _READ = ["GET", "HEAD"]
 _SMALL_FORM = 8 << 10
 _MEMBER_PAGE_SIZE = 50
@@ -251,6 +262,42 @@ class _WorkspaceAuditPage:
     history: list[AdminHistoryEvent]
     history_before: int
     history_next_before: int
+    audit_filters: AuditFilterView
+    audit_form_action: str
+    audit_clear_url: str
+    audit_export_json_url: str
+    audit_export_csv_url: str
+    audit_hidden_fields: tuple[tuple[str, str], ...]
+    audit_app_options: tuple[tuple[str, str], ...]
+    audit_action_options: tuple[tuple[str, str], ...]
+    audit_outcome_options: tuple[str, ...]
+    audit_source_options: tuple[str, ...]
+    history_newest_url: str
+    history_older_url: str
+
+
+def _workspace_audit_urls(
+    filters: AuditFilter, *, next_before: int
+) -> dict[str, object]:
+    filter_values = filters.as_params()
+    path = "/workspace/audit"
+    export_path = f"{path}/export"
+    return {
+        "audit_filters": AuditFilterView.from_params(filter_values),
+        "audit_form_action": path,
+        "audit_clear_url": path,
+        "audit_export_json_url": audit_url(export_path, {**filter_values, "format": "json"}),
+        "audit_export_csv_url": audit_url(export_path, {**filter_values, "format": "csv"}),
+        "audit_hidden_fields": (),
+        "audit_outcome_options": _AUDIT_OUTCOME_OPTIONS,
+        "audit_source_options": _AUDIT_SOURCE_OPTIONS,
+        "history_newest_url": audit_url(path, filter_values),
+        "history_older_url": (
+            audit_url(path, {**filter_values, "before": str(next_before)})
+            if next_before
+            else ""
+        ),
+    }
 
 
 def _workspace_audit(request: Request, *, export: bool) -> Response:
@@ -263,19 +310,50 @@ def _workspace_audit(request: Request, *, export: bool) -> Response:
             return _redirect("/login?return_to=%2Fworkspace%2Faudit")
         if not _is_owner(identity):
             return _error_page(state, 403, "Only the workspace owner can view its audit log.")
-        before = audit_cursor(request.query_params.get("before", ""))
-        if before is None:
+        try:
+            filters = parse_audit_filters(request.query_params)
+        except ValueError:
+            return _error_page(state, 400, "That audit filter is not valid.")
+        try:
+            before = parse_audit_cursor(request.query_params, "before")
+        except ValueError:
             return _error_page(state, 400, "That audit cursor is invalid.")
+        export_format = "json"
+        if export:
+            try:
+                export_format = parse_audit_format(request.query_params)
+            except ValueError:
+                return _error_page(state, 400, "That audit download format is not valid.")
         workspace_id = identity.workspace.id
         if export:
-            return audit_export(session, workspace_id, before, "/workspace/audit/export", owner_view=True)
-        history, next_before = audit_entries(session, workspace_id, before, owner_view=True)
+            return audit_export(
+                session,
+                workspace_id,
+                before,
+                "/workspace/audit/export",
+                owner_view=True,
+                filters=filters,
+                export_format=export_format,
+            )
+        audit = audit_entries(
+            session,
+            workspace_id,
+            before,
+            owner_view=True,
+            filters=filters,
+        )
     csrf, cookies = _session_csrf(state, request, identity)
     if not csrf:
         return _redirect("/login?return_to=%2Fworkspace%2Faudit")
     page = _WorkspaceAuditPage(
-        _signed_in_chrome(state, identity, csrf), _workspace_name(identity.workspace),
-        history, before, next_before,
+        chrome=_signed_in_chrome(state, identity, csrf),
+        workspace_name=_workspace_name(identity.workspace),
+        history=audit.events,
+        history_before=before,
+        history_next_before=audit.next_before,
+        audit_app_options=audit.app_options,
+        audit_action_options=audit.action_options,
+        **_workspace_audit_urls(filters, next_before=audit.next_before),
     )
     body = state.renderer.render("workspace_audit.html", page)
     return _attach_cookies(HTMLResponse(body, headers=_SECURE_HEADERS), cookies)

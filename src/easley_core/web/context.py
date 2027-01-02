@@ -1617,9 +1617,102 @@ class AdminInvitation:
         return "Anyone with the invite link"
 
 
+_AUDIT_CHANGE_LABELS = {
+    "app_limit": "App limit",
+    "member_limit": "Member limit",
+    "join_mode": "Join mode",
+    "admitted_domain": "Admitted domain",
+    "custom_domains_enabled": "Custom domains",
+    "public": "Public",
+    "team_editing": "Team editing",
+    "serving": "Serving",
+    "scopes": "Scopes",
+}
+_AUDIT_MISSING = object()
+
+
+def _audit_text(value: object) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _audit_value_text(value: object) -> str:
+    if value is _AUDIT_MISSING:
+        return "—"
+    if value is None:
+        return "Not set"
+    if type(value) is bool:
+        return "On" if value else "Off"
+    if isinstance(value, str):
+        return value or "None"
+    return str(value)
+
+
+def audit_action_label(action: str) -> str:
+    return {
+        "workspace_created": "Workspace created",
+        "access_changed": "Access changed",
+        "hosting_changed": "Hosting changed",
+        "limits_changed": "Limits changed",
+        "invite_created": "Invitation created",
+        "invite_reissued": "Invitation reissued",
+        "invite_revoked": "Invitation revoked",
+        "invite_accepted": "Invitation accepted",
+        "domain_verified_automatically": "Domain ownership verified automatically",
+        "oauth_grant_revoked_on_reuse": "OAuth grant revoked after reuse detection",
+    }.get(action, action.replace("_", " ").capitalize())
+
+
+@dataclass(frozen=True, slots=True)
+class AdminHistoryChange:
+    """One projected before/after change value."""
+
+    label: str = ""
+    before: str = ""
+    after: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class AuditFilterView:
+    """Normalized audit filter values for rendering the shared filter form."""
+
+    from_: str = ""
+    to: str = ""
+    actor: str = ""
+    app_id: str = ""
+    action: str = ""
+    outcome: str = ""
+    source: str = ""
+
+    @classmethod
+    def from_params(cls, params: dict[str, str]) -> "AuditFilterView":
+        return cls(
+            from_=params.get("from", ""),
+            to=params.get("to", ""),
+            actor=params.get("actor", ""),
+            app_id=params.get("app_id", ""),
+            action=params.get("action", ""),
+            outcome=params.get("outcome", ""),
+            source=params.get("source", ""),
+        )
+
+    @property
+    def is_active(self) -> bool:
+        return any(
+            (
+                self.from_,
+                self.to,
+                self.actor,
+                self.app_id,
+                self.action,
+                self.outcome,
+                self.source,
+            )
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class AdminHistoryEvent:
-    """One credential-free workspace admin history entry."""
+    """One sanitized projected workspace audit entry."""
 
     id: int = 0
     actor_email: str = ""
@@ -1627,45 +1720,107 @@ class AdminHistoryEvent:
     outcome: str = "accepted"
     source: str = "unknown"
     detail: str = ""
-    invite_id: str = ""
+    target_items: tuple[tuple[str, str], ...] = ()
+    changes: tuple[AdminHistoryChange, ...] = ()
     created_at: datetime | None = None
 
     @classmethod
-    def from_record(cls, event) -> "AdminHistoryEvent":
-        actor = event["actor_email"]
-        if event["actor_type"] == "system":
+    def from_record(cls, event, app_names: dict[str, str]) -> "AdminHistoryEvent":
+        """Build display fields only from the sanitized projected record."""
+        actor_type = _audit_text(event.get("actor_type")) or "account"
+        actor_email = _audit_text(event.get("actor_email"))
+        if actor_type == "system":
             actor = "Easley"
-        if event["actor_type"] == "unauthenticated":
+        elif actor_type == "unauthenticated":
             actor = "Unauthenticated"
+        elif actor_type == "unknown":
+            actor = actor_email or "Unknown"
+        elif actor_email:
+            actor = actor_email
+        else:
+            actor = "Unknown account"
+        try:
+            created_at = datetime.fromisoformat(event["time"])
+        except (ValueError, TypeError):
+            created_at = None
+
+        before = event.get("before")
+        after = event.get("after")
+        if not isinstance(before, dict):
+            before = {}
+        if not isinstance(after, dict):
+            after = {}
+        keys = dict.fromkeys((*before, *after))
+        changes = tuple(
+            AdminHistoryChange(
+                label=_AUDIT_CHANGE_LABELS[key],
+                before=_audit_value_text(before.get(key, _AUDIT_MISSING)),
+                after=_audit_value_text(after.get(key, _AUDIT_MISSING)),
+            )
+            for key in keys
+            if key in _AUDIT_CHANGE_LABELS and (
+                before.get(key, _AUDIT_MISSING) != after.get(key, _AUDIT_MISSING)
+            )
+        )
+
+        targets: list[tuple[str, str]] = []
+        app_id = _audit_text(event.get("app_id"))
+        detail = _audit_text(event.get("detail"))
+        if app_id:
+            targets.append(("App", app_names.get(app_id, "Unknown app")))
+            if detail in (app_id, f"{app_id}, operation {event.get('operation_id')}"):
+                detail = ""
+        for label, name in (
+            ("Domain", "hostname"), ("Domain ID", "domain_id"),
+            ("Group", "domain_group_id"), ("Invitation", "invite_id"),
+        ):
+            value = _audit_text(event.get(name))
+            if value:
+                targets.append((label, value))
+        for label, name, prefix in (
+            ("Generation", "generation", ""), ("Operation", "operation_id", "#"),
+            ("Source version", "source_version", "v"),
+            ("Restored from", "restored_from_version", "v"),
+            ("Subject account", "subject_user_id", "#"),
+        ):
+            value = event.get(name)
+            if type(value) is int:
+                targets.append((label, f"{prefix}{value}"))
+
         return cls(
             id=event["id"],
-            actor_email=actor or "",
-            action=event["action"],
-            outcome=event["outcome"],
-            source=event["source"],
-            detail=event["detail"],
-            invite_id=event["invite_id"] or "",
-            created_at=datetime.fromisoformat(event["time"]),
+            actor_email=actor,
+            action=_audit_text(event.get("action")),
+            outcome=_audit_text(event.get("outcome")) or "accepted",
+            source=_audit_text(event.get("source")) or "unknown",
+            detail=detail,
+            target_items=tuple(targets),
+            changes=changes,
+            created_at=created_at,
         )
 
     @property
-    def created(self) -> str:
-        return day_time(self.created_at)
+    def created_date(self) -> str:
+        return _utc(self.created_at).strftime("%d %b %Y") if self.created_at else ""
+
+    @property
+    def created_time(self) -> str:
+        return _utc(self.created_at).strftime("%H:%M UTC") if self.created_at else ""
 
     @property
     def action_label(self) -> str:
-        return {
-            "workspace_created": "Workspace created",
-            "access_changed": "Access changed",
-            "hosting_changed": "Hosting changed",
-            "invite_created": "Invitation created",
-            "invite_reissued": "Invitation reissued",
-            "invite_revoked": "Invitation revoked",
-            "invite_accepted": "Invitation accepted",
-            "domain_verified_automatically": "Domain ownership verified automatically",
-            "oauth_grant_revoked_on_reuse": "OAuth grant revoked after reuse detection",
-        }.get(self.action, self.action.replace("_", " ").capitalize())
+        return audit_action_label(self.action)
 
+    @property
+    def source_label(self) -> str:
+        return {
+            "dashboard": "Dashboard",
+            "api": "API",
+            "mcp": "MCP",
+            "operator_cli": "Operator CLI",
+            "system": "System",
+            "unknown": "Unknown",
+        }.get(self.source, self.source)
 
 @dataclass(slots=True)
 class AdminWorkspaceData:
@@ -1715,6 +1870,22 @@ class AdminWorkspaceData:
     history: list[AdminHistoryEvent] = field(default_factory=list)
     history_before: int = 0
     history_next_before: int = 0
+    audit_filters: AuditFilterView = field(default_factory=AuditFilterView)
+    audit_form_action: str = ""
+    audit_clear_url: str = ""
+    audit_export_json_url: str = ""
+    audit_export_csv_url: str = ""
+    audit_hidden_fields: list[tuple[str, str]] = field(default_factory=list)
+    audit_app_options: tuple[tuple[str, str], ...] = ()
+    audit_action_options: tuple[tuple[str, str], ...] = ()
+    audit_outcome_options: tuple[str, ...] = ()
+    audit_source_options: tuple[str, ...] = ()
+    history_newest_url: str = ""
+    history_older_url: str = ""
+    apps_first_url: str = ""
+    apps_more_url: str = ""
+    members_first_url: str = ""
+    members_more_url: str = ""
     join_mode_label: str = ""
     scope_label: str = ""
 
@@ -1772,6 +1943,7 @@ __all__ = [
     "ActivityFilter",
     "ActivityView",
     "AdminData",
+    "AdminHistoryChange",
     "AdminHistoryEvent",
     "AdminInvitation",
     "AdminLoginData",
@@ -1783,6 +1955,7 @@ __all__ = [
     "AdminWorkspaceMember",
     "Alternate",
     "AppView",
+    "AuditFilterView",
     "CheckEmailData",
     "ConnectData",
     "ConnectionRecoveryData",
